@@ -45,7 +45,10 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/imove
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold">Imóveis</h1>
         <span className="text-sm text-slate-500">{properties?.length ?? 0}</span>
-        <Link href="/imoveis/novo" className="btn ml-auto">
+        <Link href="/imoveis/ficha-em-branco" className="btn-ghost ml-auto">
+          Ficha em branco
+        </Link>
+        <Link href="/imoveis/novo" className="btn">
           + Cadastrar imóvel
         </Link>
       </div>

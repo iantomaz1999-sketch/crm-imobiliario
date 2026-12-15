@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteProperty } from "@/app/actions/properties";
 import type { Lead, Property, PropertyConfirmation } from "@/lib/types";
+import { portalIssues } from "@/lib/portals";
 import ConfirmBox from "./confirm-box";
 import PropertyForm from "../property-form";
 import ShareBox from "./share-box";
@@ -50,9 +51,13 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
           siteUrl={process.env.NEXT_PUBLIC_SITE_URL ?? ""}
           now={nowMs()}
         />
+        <PortalStatus property={property} />
         <div className="flex flex-wrap gap-2">
           <Link href={`/imoveis/${property.id}/marketplace`} className="btn-ghost">
             Publicar no Marketplace
+          </Link>
+          <Link href={`/imoveis/${property.id}/ficha`} className="btn-ghost">
+            Ficha para imprimir
           </Link>
         </div>
         {leads && leads.length > 0 && (
@@ -77,4 +82,27 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
       </form>
     </div>
   );
+}
+
+function PortalStatus({ property }: { property: Property }) {
+  const issues = portalIssues(property);
+  let message: React.ReactNode;
+  let tone = "bg-amber-50 text-amber-900 ring-amber-200";
+  if (!property.publish_portals) {
+    message = "Não vai para ZAP, Viva Real e OLX (opção desmarcada em Divulgação).";
+    tone = "bg-slate-50 text-slate-700 ring-slate-200";
+  } else if (issues.length) {
+    message = (
+      <>
+        Para ir para ZAP, Viva Real e OLX, falta: <strong>{issues.join(", ")}</strong>.
+      </>
+    );
+  } else if (property.status !== "ativo") {
+    message = "Ficha completa para os portais. Ele entra no envio quando a situação for Ativo.";
+    tone = "bg-slate-50 text-slate-700 ring-slate-200";
+  } else {
+    message = "Ficha completa: está no envio para ZAP, Viva Real e OLX.";
+    tone = "bg-green-50 text-green-800 ring-green-200";
+  }
+  return <p className={`rounded-lg px-3 py-2 text-sm ring-1 ${tone}`}>{message}</p>;
 }

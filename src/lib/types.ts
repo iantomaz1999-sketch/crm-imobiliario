@@ -126,6 +126,23 @@ export type Property = {
   owner_notes: string | null;
   loft_id: string | null;
   publish_meta: boolean;
+  usage: "residencial" | "comercial" | "misto";
+  unit_floor: number | null;
+  building_floors: number | null;
+  year_built: number | null;
+  virtual_tour_url: string | null;
+  rent_guarantees: string[];
+  accepts_financing: boolean | null;
+  accepts_exchange: boolean | null;
+  registry_number: string | null;
+  registry_office: string | null;
+  iptu_number: string | null;
+  keys_location: string | null;
+  exclusive: boolean;
+  authorization_until: string | null;
+  commission_pct: number | null;
+  owner_email: string | null;
+  publish_portals: boolean;
   confirm_token: string;
   confirmed_at: string | null;
   confirm_requested_at: string | null;
@@ -172,62 +189,44 @@ export const PROPERTY_PURPOSE_LABELS: Record<PropertyPurpose, string> = {
   venda_locacao: "Venda e locação",
 };
 
-export const PROPERTY_TYPES = [
-  "apartamento",
-  "casa",
-  "casa_condominio",
-  "sobrado",
-  "kitnet",
-  "cobertura",
-  "terreno",
-  "lote_condominio",
-  "chacara",
-  "sitio_fazenda",
-  "sala_comercial",
-  "loja",
-  "galpao",
-  "predio",
-] as const;
-
-export const PROPERTY_TYPE_LABELS: Record<string, string> = {
-  apartamento: "Apartamento",
-  casa: "Casa",
-  casa_condominio: "Casa em condomínio",
-  sobrado: "Sobrado",
-  kitnet: "Kitnet / Studio",
-  cobertura: "Cobertura",
-  terreno: "Terreno",
-  lote_condominio: "Lote em condomínio",
-  chacara: "Chácara",
-  sitio_fazenda: "Sítio / Fazenda",
-  sala_comercial: "Sala comercial",
-  loja: "Loja / Ponto comercial",
-  galpao: "Galpão",
-  predio: "Prédio",
-};
-
-export const PROPERTY_FEATURES = [
-  "Piscina",
-  "Churrasqueira",
-  "Área gourmet",
-  "Academia",
-  "Salão de festas",
-  "Playground",
-  "Quadra esportiva",
-  "Portaria 24h",
-  "Elevador",
-  "Varanda / sacada",
-  "Ar-condicionado",
-  "Armários planejados",
-  "Cozinha americana",
-  "Lavanderia",
-  "Quintal",
-  "Jardim",
-  "Aquecimento solar",
-  "Energia solar",
-  "Mobiliado",
-  "Aceita pet",
-  "Aceita financiamento",
-  "Aceita permuta",
-  "Escritura OK",
+/** Tipos de imóvel, na mesma divisão usada por ZAP, Viva Real e OLX. */
+export const PROPERTY_TYPE_GROUPS: { title: string; types: [string, string][] }[] = [
+  {
+    title: "Residencial",
+    types: [
+      ["apartamento", "Apartamento"],
+      ["cobertura", "Cobertura"],
+      ["studio", "Studio"],
+      ["kitnet", "Kitnet"],
+      ["flat", "Flat"],
+      ["casa", "Casa"],
+      ["casa_condominio", "Casa em condomínio"],
+      ["sobrado", "Sobrado"],
+      ["casa_vila", "Casa de vila"],
+      ["lote_condominio", "Lote em condomínio"],
+      ["chacara", "Chácara"],
+      ["sitio_fazenda", "Sítio / Fazenda"],
+    ],
+  },
+  {
+    title: "Comercial",
+    types: [
+      ["sala_comercial", "Sala / Conjunto comercial"],
+      ["consultorio", "Consultório"],
+      ["loja", "Loja / Ponto comercial"],
+      ["imovel_comercial", "Casa / Imóvel comercial"],
+      ["andar_corporativo", "Andar / Laje corporativa"],
+      ["galpao", "Galpão / Depósito"],
+      ["predio", "Prédio inteiro"],
+      ["garagem", "Garagem / Box"],
+      ["hotel_pousada", "Hotel / Pousada"],
+    ],
+  },
+  { title: "Terreno", types: [["terreno", "Terreno / Lote"]] },
 ];
+
+export const PROPERTY_TYPES = PROPERTY_TYPE_GROUPS.flatMap((g) => g.types.map(([k]) => k));
+
+export const PROPERTY_TYPE_LABELS: Record<string, string> = Object.fromEntries(
+  PROPERTY_TYPE_GROUPS.flatMap((g) => g.types),
+);

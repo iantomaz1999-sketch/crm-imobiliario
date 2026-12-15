@@ -25,6 +25,11 @@ function num(formData: FormData, key: string) {
   return Number.isFinite(n) ? n : null;
 }
 
+function tri(formData: FormData, key: string) {
+  const v = text(formData, key);
+  return v === "sim" ? true : v === "nao" ? false : null;
+}
+
 function slugify(s: string) {
   return s
     .normalize("NFD")
@@ -93,6 +98,25 @@ export async function saveProperty(
     owner_phone: text(formData, "owner_phone"),
     owner_notes: text(formData, "owner_notes"),
     publish_meta: formData.get("publish_meta") === "on",
+    publish_portals: formData.get("publish_portals") === "on",
+    usage: (["residencial", "comercial", "misto"].includes(text(formData, "usage") ?? "")
+      ? text(formData, "usage")
+      : "residencial") as "residencial" | "comercial" | "misto",
+    unit_floor: int(formData, "unit_floor"),
+    building_floors: int(formData, "building_floors"),
+    year_built: int(formData, "year_built"),
+    virtual_tour_url: text(formData, "virtual_tour_url"),
+    rent_guarantees: formData.getAll("rent_guarantees").map(String),
+    accepts_financing: tri(formData, "accepts_financing"),
+    accepts_exchange: tri(formData, "accepts_exchange"),
+    registry_number: text(formData, "registry_number"),
+    registry_office: text(formData, "registry_office"),
+    iptu_number: text(formData, "iptu_number"),
+    keys_location: text(formData, "keys_location"),
+    exclusive: formData.get("exclusive") === "on",
+    authorization_until: text(formData, "authorization_until"),
+    commission_pct: num(formData, "commission_pct"),
+    owner_email: text(formData, "owner_email"),
   };
 
   if (fields.status === "ativo" && fields.photos.length === 0) {

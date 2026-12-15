@@ -1,4 +1,7 @@
 import { requireUser } from "@/lib/supabase/server";
+import { brand } from "@/lib/brand";
+import { portalIssues } from "@/lib/portals";
+import type { Property } from "@/lib/types";
 
 export default async function IntegrationsPage() {
   const { supabase } = await requireUser();
@@ -7,6 +10,14 @@ export default async function IntegrationsPage() {
     .select("id", { count: "exact", head: true })
     .in("status", ["ativo", "reservado"])
     .eq("publish_meta", true);
+  const { data: actives } = await supabase
+    .from("properties")
+    .select("*")
+    .eq("status", "ativo")
+    .eq("publish_portals", true)
+    .returns<Property[]>();
+  const ready = (actives ?? []).filter((p) => portalIssues(p).length === 0).length;
+  const pending = (actives?.length ?? 0) - ready;
   const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
   const feed = `${base}/feed/meta.xml`;
 
@@ -32,6 +43,32 @@ export default async function IntegrationsPage() {
           <li>Em <strong>Fontes de dados</strong>, escolha <strong>Feed de dados &gt; Feed programado</strong>.</li>
           <li>Cole o link acima e escolha atualização <strong>diária</strong>.</li>
           <li>Com o catálogo pronto, crie campanhas de <strong>Anúncios de catálogo Advantage+</strong> no Gerenciador de Anúncios.</li>
+        </ol>
+      </section>
+
+      <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold">ZAP Imóveis, Viva Real e OLX</h2>
+        <p className="text-slate-600">
+          Este link lista seus imóveis ativos no padrão VRSync, o formato de integração desses três portais. Hoje{" "}
+          {ready} {ready === 1 ? "imóvel está" : "imóveis estão"} no envio
+          {pending > 0 ? `, e ${pending} ativo(s) ainda têm a ficha incompleta (veja o aviso em cada imóvel)` : ""}.
+        </p>
+        <p className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">{`${base}/feed/vrsync.xml`}</p>
+        {!brand.email && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+            Falta o e-mail de contato, que os portais exigem. Cadastre a variável CONTATO_EMAIL na Vercel.
+          </p>
+        )}
+        <ol className="list-decimal space-y-1 pl-5 text-slate-700">
+          <li>
+            No{" "}
+            <a className="text-blue-700 underline" href="https://canalpro.grupozap.com" target="_blank" rel="noreferrer">
+              Canal Pro
+            </a>
+            , vá em <strong>Integrações</strong> (ou peça ao seu consultor do Grupo OLX) e escolha integração por XML.
+          </li>
+          <li>Informe o link acima como a URL do seu feed. A atualização é automática.</li>
+          <li>Outros portais que aceitam o padrão VRSync (o padrão de mercado) usam o mesmo link.</li>
         </ol>
       </section>
 

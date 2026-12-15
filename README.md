@@ -12,7 +12,8 @@ Próxima etapa do plano: integração com a Loft CRM.
    - Crie uma conta em [supabase.com](https://supabase.com) e um projeto novo (região São Paulo).
    - No menu **SQL Editor**, cole o conteúdo de `supabase/migrations/0001_crm_base.sql` e clique em **Run**. Isso cria as tabelas, a segurança e os 3 funis iniciais.
    - Depois, numa nova consulta, cole `supabase/migrations/0002_imoveis.sql` e clique em **Run**. Isso cria o cadastro de imóveis e a pasta de fotos.
-   - Por último, rode `supabase/migrations/0003_confirmacao_proprietario.sql` (confirmação dos imóveis pelo proprietário).
+   - Depois rode `supabase/migrations/0003_confirmacao_proprietario.sql` (confirmação dos imóveis pelo proprietário).
+   - Por último, rode `supabase/migrations/0004_ficha_portais.sql` (ficha completa e envio para ZAP, Viva Real e OLX).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
@@ -54,3 +55,7 @@ cp .env.example .env.local   # preencha com os dados do Supabase
 npm install
 npm run dev
 ```
+
+## ZAP Imóveis, Viva Real e OLX
+
+O link `/feed/vrsync.xml` lista os imóveis ativos com a ficha completa no padrão VRSync. Cadastre-o no Canal Pro (Integrações). Defina a variável `CONTATO_EMAIL` na Vercel, porque os portais exigem um e-mail de contato. A página de cada imóvel no CRM mostra o que falta para ele entrar no envio.
