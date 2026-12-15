@@ -10,8 +10,11 @@ export const instant = false;
 
 const ITEMS = [
   { href: "/imoveis", label: "Imóveis", icon: "⌂" },
+  { href: "/agenda", label: "Agenda de visitas", icon: "◷" },
+  { href: "/negocios", label: "Negócios e metas", icon: "$" },
   { href: "/tarefas", label: "Tarefas", icon: "✓" },
   { href: "/configuracoes/funis", label: "Configurar funis", icon: "⚙" },
+  { href: "/configuracoes/mensagens", label: "Mensagens prontas", icon: "✉" },
   { href: "/configuracoes/integracoes", label: "Integrações", icon: "⇄" },
 ];
 

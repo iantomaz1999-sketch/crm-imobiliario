@@ -51,8 +51,8 @@ export default function AppNav({
           { href: "/", label: "Painel", icon: "◧" },
           { href: funnels[0] ? `/funis/${funnels[0].id}` : "/configuracoes/funis", label: "Funis", icon: "▦" },
           { href: "/imoveis", label: "Imóveis", icon: "⌂" },
-          { href: "/tarefas", label: "Tarefas", icon: "✓" },
-          { href: "/configuracoes/funis", label: "Mais", icon: "☰" },
+          { href: "/agenda", label: "Agenda", icon: "◷" },
+          { href: "/mais", label: "Mais", icon: "☰" },
         ].map((i) => (
           <Link
             key={i.label}

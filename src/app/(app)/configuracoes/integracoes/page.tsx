@@ -72,6 +72,31 @@ export default async function IntegrationsPage() {
         </ol>
       </section>
 
+      <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold">Leads dos portais direto no funil</h2>
+        <p className="text-slate-600">
+          Quem pede contato no ZAP, Viva Real ou OLX entra sozinho no funil de Venda ou Locação, já ligado ao imóvel pelo
+          código. O mesmo vale para o formulário &quot;Quero ser chamado&quot; do seu site. Se o telefone já tem um lead em
+          aberto, a mensagem vai para o histórico dele em vez de duplicar.
+        </p>
+        {process.env.LEADS_WEBHOOK_TOKEN ? (
+          <p className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">
+            {`${base}/api/leads/grupo-olx?token=${process.env.LEADS_WEBHOOK_TOKEN}`}
+          </p>
+        ) : (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Falta a variável LEADS_WEBHOOK_TOKEN na Vercel.</p>
+        )}
+        <ol className="list-decimal space-y-1 pl-5 text-slate-700">
+          <li>
+            Envie este link ao Grupo OLX pelo{" "}
+            <a className="text-blue-700 underline" href="https://canalpro.grupozap.com" target="_blank" rel="noreferrer">Canal Pro</a>{" "}
+            (Integrações &gt; Integração de leads) ou pelo e-mail chamado.integracao@olxbr.com, pedindo para ativar o
+            envio de leads por webhook para o seu CRM.
+          </li>
+          <li>Não compartilhe este link: ele dá acesso para criar leads no seu CRM.</li>
+        </ol>
+      </section>
+
       <section className="space-y-2 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
         <h2 className="font-semibold">Marketplace do Facebook</h2>
         <p className="text-slate-600">

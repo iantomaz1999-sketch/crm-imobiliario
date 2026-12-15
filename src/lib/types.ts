@@ -16,6 +16,7 @@ export type Stage = {
   color: string;
   position: number;
   kind: StageKind;
+  followup_days: number;
 };
 
 export type Profile = {
@@ -37,6 +38,14 @@ export type Lead = {
   assigned_to: string | null;
   loft_id: string | null;
   property_id: string | null;
+  want_purpose: "venda" | "locacao" | null;
+  want_types: string[];
+  want_min_price: number | null;
+  want_min_bedrooms: number | null;
+  want_min_parking: number | null;
+  want_neighborhoods: string[];
+  want_city: string | null;
+  external_id: string | null;
   position: number;
   created_at: string;
   updated_at: string;
@@ -230,3 +239,69 @@ export const PROPERTY_TYPES = PROPERTY_TYPE_GROUPS.flatMap((g) => g.types.map(([
 export const PROPERTY_TYPE_LABELS: Record<string, string> = Object.fromEntries(
   PROPERTY_TYPE_GROUPS.flatMap((g) => g.types),
 );
+
+export type MessageTemplate = {
+  id: string;
+  name: string;
+  body: string;
+  stage_id: string | null;
+  position: number;
+};
+
+export type VisitStatus = "agendada" | "realizada" | "cancelada" | "nao_compareceu";
+
+export type Visit = {
+  id: string;
+  lead_id: string;
+  property_id: string | null;
+  scheduled_at: string;
+  status: VisitStatus;
+  interest: "alto" | "medio" | "baixo" | null;
+  feedback: string | null;
+  created_at: string;
+};
+
+export const VISIT_STATUS_LABELS: Record<VisitStatus, string> = {
+  agendada: "Agendada",
+  realizada: "Realizada",
+  cancelada: "Cancelada",
+  nao_compareceu: "Cliente não foi",
+};
+
+export const VISIT_INTEREST_LABELS = { alto: "Gostou muito", medio: "Talvez", baixo: "Não gostou" } as const;
+
+export type DealStatus = "em_andamento" | "fechado" | "cancelado";
+export type DealDocument = { name: string; done: boolean };
+
+export type Deal = {
+  id: string;
+  lead_id: string | null;
+  property_id: string | null;
+  kind: "venda" | "locacao";
+  status: DealStatus;
+  value: number | null;
+  commission_pct: number | null;
+  commission_value: number | null;
+  commission_received: number;
+  commission_due_date: string | null;
+  closed_at: string | null;
+  documents: DealDocument[];
+  contract: Record<string, string>;
+  notes: string | null;
+  created_at: string;
+};
+
+export const DEAL_STATUS_LABELS: Record<DealStatus, string> = {
+  em_andamento: "Em andamento",
+  fechado: "Fechado",
+  cancelado: "Cancelado",
+};
+
+export type Goal = { month: string; commission_target: number | null; deals_target: number | null };
+
+/** Comissão do negócio: o valor informado ou a porcentagem sobre o valor. */
+export function dealCommission(d: Pick<Deal, "commission_value" | "commission_pct" | "value">) {
+  if (d.commission_value != null) return d.commission_value;
+  if (d.commission_pct != null && d.value != null) return Math.round(d.value * d.commission_pct) / 100;
+  return 0;
+}

@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/supabase/server";
 import { deleteProperty } from "@/app/actions/properties";
 import type { Lead, Property, PropertyConfirmation } from "@/lib/types";
 import { portalIssues } from "@/lib/portals";
+import { matchReasons, hasSearch } from "@/lib/match";
+import { brl } from "@/lib/format";
+import WhatsAppSend from "@/components/whatsapp-send";
 import ConfirmBox from "./confirm-box";
 import PropertyForm from "../property-form";
 import ShareBox from "./share-box";
@@ -36,6 +39,19 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
   }
   if (!property) notFound();
 
+  const { data: openStages } = await supabase.from("stages").select("id").eq("kind", "open");
+  const { data: openLeads } = await supabase
+    .from("leads")
+    .select("*")
+    .in("stage_id", (openStages ?? []).map((s) => s.id))
+    .limit(2000)
+    .returns<Lead[]>();
+  const matches = (openLeads ?? [])
+    .filter((l) => hasSearch(l) && l.property_id !== property.id)
+    .map((l) => ({ l, reasons: matchReasons(property, l) }))
+    .filter((m) => m.reasons);
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+
   return (
     <div>
       <div className="mx-auto max-w-4xl space-y-3 px-4 pt-4">
@@ -60,6 +76,33 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
             Ficha para imprimir
           </Link>
         </div>
+        {property.status === "ativo" && (
+          <div className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+            <h2 className="mb-1 font-semibold">Leads que procuram um imóvel assim ({matches.length})</h2>
+            {matches.length === 0 ? (
+              <p className="text-slate-500">
+                Nenhum lead em aberto com busca compatível. Preencha &quot;O que procura&quot; nos leads para o CRM cruzar.
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {matches.slice(0, 30).map(({ l, reasons }) => {
+                  const forRent = (l.want_purpose ?? (property.purpose === "locacao" ? "locacao" : "venda")) === "locacao";
+                  const price = forRent ? property.rent_price : property.sale_price;
+                  const msg = `Oi, ${l.name.split(" ")[0]}! Acabou de entrar um imóvel que combina com o que você procura: ${property.title}${price ? `, ${brl(price)}${forRent ? "/mês" : ""}` : ""}. Veja as fotos: ${site}/imovel/${property.slug}`;
+                  return (
+                    <li key={l.id} className="flex items-center gap-2 py-2">
+                      <Link href={`/leads/${l.id}`} className="min-w-0 flex-1 truncate hover:underline">
+                        {l.name}
+                        <span className="block text-xs text-slate-500">combina em {reasons!.join(", ") || "finalidade"}</span>
+                      </Link>
+                      <WhatsAppSend phone={l.phone} text={msg} leadId={l.id} label="Enviar" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
         {leads && leads.length > 0 && (
           <div className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
             <h2 className="mb-2 font-semibold">Leads interessados ({leads.length})</h2>

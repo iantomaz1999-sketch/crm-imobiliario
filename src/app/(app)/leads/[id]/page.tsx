@@ -2,9 +2,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { addActivity, deleteLead, toggleActivity, updateLead } from "@/app/actions/leads";
+import { createDeal, scheduleVisit, updateVisit } from "@/app/actions/crm";
+import MessagePicker from "@/components/message-picker";
+import WhatsAppSend from "@/components/whatsapp-send";
+import { brl } from "@/lib/format";
+import { matchReasons } from "@/lib/match";
+import { fillTemplate } from "@/lib/templates";
 import {
   ACTIVITY_LABELS,
+  DEAL_STATUS_LABELS,
   LEAD_SOURCES,
+  PROPERTY_TYPE_GROUPS,
+  VISIT_INTEREST_LABELS,
+  VISIT_STATUS_LABELS,
+  type Deal,
+  type MessageTemplate,
+  type Visit,
   type Activity,
   type Funnel,
   type Lead,
@@ -34,6 +47,10 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     { data: profiles },
     { data: activities },
     { data: properties },
+    { data: templates },
+    { data: visits },
+    { data: deals },
+    { data: candidates },
   ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
@@ -51,6 +68,15 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         .order("updated_at", { ascending: false })
         .limit(500)
         .returns<Pick<Property, "id" | "code" | "title" | "status">[]>(),
+      supabase.from("message_templates").select("*").order("position").returns<MessageTemplate[]>(),
+      supabase.from("visits").select("*").eq("lead_id", id).order("scheduled_at", { ascending: false }).returns<Visit[]>(),
+      supabase.from("deals").select("*").eq("lead_id", id).order("created_at", { ascending: false }).returns<Deal[]>(),
+      supabase
+        .from("properties")
+        .select("id, code, slug, title, purpose, type, sale_price, rent_price, bedrooms, parking, neighborhood, city")
+        .eq("status", "ativo")
+        .limit(1000)
+        .returns<MatchCandidate[]>(),
     ]);
   const linked =
     lead.property_id && !properties?.some((p) => p.id === lead.property_id)
@@ -65,6 +91,30 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const propertyOptions = [...(linked ? [linked] : []), ...(properties ?? [])];
 
   const funnel = funnels?.find((f) => f.id === lead.funnel_id);
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const interestProperty = candidates?.find((c) => c.id === lead.property_id) ?? null;
+  const vars = {
+    nome: lead.name,
+    imovel: interestProperty ? `${interestProperty.title} (${interestProperty.code})` : null,
+    link: interestProperty ? `${site}/imovel/${interestProperty.slug}` : null,
+    data: (() => {
+      const next = visits?.find((v) => v.status === "agendada");
+      return next ? fmt(next.scheduled_at) : null;
+    })(),
+  };
+  const messageOptions = (templates ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    text: fillTemplate(t.body, vars),
+    suggested: t.stage_id === lead.stage_id,
+  }));
+  messageOptions.sort((a, b) => Number(b.suggested) - Number(a.suggested));
+  const matches = (candidates ?? [])
+    .map((c) => ({ c, reasons: matchReasons(c, lead) }))
+    .filter((m) => m.reasons && m.c.id !== lead.property_id)
+    .slice(0, 8);
+  const propertyTitle = (pid: string | null) => propertyOptions.find((p) => p.id === pid)?.title ?? "Imóvel";
+  const segment = funnel?.segment === "locacao" ? "locacao" : "venda";
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 p-4 lg:grid-cols-[1fr_1fr]">
@@ -111,6 +161,53 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             </select>
           </div>
         </div>
+        <fieldset className="space-y-3 rounded-lg bg-slate-50 p-3">
+          <legend className="px-1 text-sm font-medium">O que procura (para achar imóveis compatíveis)</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Para</label>
+              <select className="input" name="want_purpose" defaultValue={lead.want_purpose ?? ""}>
+                <option value="">Tanto faz</option>
+                <option value="venda">Comprar</option>
+                <option value="locacao">Alugar</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Cidade</label>
+              <input className="input" name="want_city" defaultValue={lead.want_city ?? ""} placeholder="São José do Rio Preto" />
+            </div>
+            <div>
+              <label className="label">Preço mínimo (R$)</label>
+              <input className="input" name="want_min_price" inputMode="decimal" defaultValue={lead.want_min_price ?? ""} />
+            </div>
+            <div>
+              <label className="label">Quartos (mín.)</label>
+              <input className="input" name="want_min_bedrooms" type="number" min={0} defaultValue={lead.want_min_bedrooms ?? ""} />
+            </div>
+            <div>
+              <label className="label">Vagas (mín.)</label>
+              <input className="input" name="want_min_parking" type="number" min={0} defaultValue={lead.want_min_parking ?? ""} />
+            </div>
+          </div>
+          <div>
+            <label className="label">Bairros (separe por vírgula)</label>
+            <input className="input" name="want_neighborhoods" defaultValue={lead.want_neighborhoods.join(", ")} />
+          </div>
+          <details>
+            <summary className="cursor-pointer text-sm">
+              Tipos de imóvel {lead.want_types.length ? `(${lead.want_types.length})` : "(qualquer)"}
+            </summary>
+            <div className="grid grid-cols-2 gap-1 pt-2 text-sm">
+              {PROPERTY_TYPE_GROUPS.flatMap((g) => g.types).map(([k, label]) => (
+                <label key={k} className="flex items-center gap-2">
+                  <input type="checkbox" name="want_types" value={k} defaultChecked={lead.want_types.includes(k)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </details>
+          <p className="text-xs text-slate-500">O orçamento acima vale como preço máximo.</p>
+        </fieldset>
         <div>
           <label className="label">Funil e etapa</label>
           <select className="input" name="stage_id" defaultValue={lead.stage_id}>
@@ -168,6 +265,106 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       </form>
 
       <div className="space-y-4">
+        <section className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="font-semibold">Mensagens prontas</h2>
+          <MessagePicker phone={lead.phone} leadId={lead.id} options={messageOptions} />
+          <p className="text-xs text-slate-500">
+            O envio fica registrado no histórico. <Link href="/configuracoes/mensagens" className="underline">Editar modelos</Link>
+          </p>
+        </section>
+
+        <section className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="font-semibold">Visitas</h2>
+          <form action={scheduleVisit} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <input type="hidden" name="lead_id" value={lead.id} />
+            <select className="input" name="property_id" defaultValue={lead.property_id ?? ""}>
+              <option value="">Imóvel...</option>
+              {propertyOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} · {p.title}
+                </option>
+              ))}
+            </select>
+            <input className="input" name="scheduled_at" type="datetime-local" required aria-label="Data e hora" />
+            <button className="btn">Agendar</button>
+          </form>
+          <ul className="space-y-2 text-sm">
+            {visits?.map((v) => (
+              <li key={v.id} className="rounded-lg bg-slate-50 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{fmt(v.scheduled_at)}</span>
+                  <span className="text-slate-600">{propertyTitle(v.property_id)}</span>
+                  <span className="ml-auto rounded bg-white px-1.5 text-xs ring-1 ring-slate-200">
+                    {VISIT_STATUS_LABELS[v.status]}
+                  </span>
+                </div>
+                {v.interest && <p className="text-xs text-slate-600">{VISIT_INTEREST_LABELS[v.interest]}{v.feedback ? ` · ${v.feedback}` : ""}</p>}
+                {v.status === "agendada" && (
+                  <form action={updateVisit} className="mt-2 flex flex-wrap gap-2">
+                    <input type="hidden" name="id" value={v.id} />
+                    <select className="input w-auto" name="status" defaultValue="realizada">
+                      <option value="realizada">Realizada</option>
+                      <option value="nao_compareceu">Cliente não foi</option>
+                      <option value="cancelada">Cancelada</option>
+                    </select>
+                    <select className="input w-auto" name="interest" defaultValue="">
+                      <option value="">Interesse...</option>
+                      {Object.entries(VISIT_INTEREST_LABELS).map(([k, l]) => (
+                        <option key={k} value={k}>{l}</option>
+                      ))}
+                    </select>
+                    <input className="input flex-1" name="feedback" placeholder="Como foi? (opcional)" />
+                    <button className="btn-ghost">Registrar</button>
+                  </form>
+                )}
+              </li>
+            ))}
+            {!visits?.length && <li className="text-slate-500">Nenhuma visita ainda.</li>}
+          </ul>
+        </section>
+
+        <section className="space-y-2 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="font-semibold">Imóveis compatíveis ({matches.length})</h2>
+          {matches.length === 0 && (
+            <p className="text-sm text-slate-500">
+              Preencha &quot;O que procura&quot; para o CRM sugerir imóveis ativos que combinam.
+            </p>
+          )}
+          <ul className="space-y-2 text-sm">
+            {matches.map(({ c, reasons }) => {
+              const price = (lead.want_purpose ?? segment) === "locacao" ? c.rent_price : c.sale_price;
+              const msg = `Oi, ${lead.name.split(" ")[0]}! Tenho um imóvel que combina com o que você procura: ${c.title}${price ? `, ${brl(price)}` : ""}. Veja as fotos: ${site}/imovel/${c.slug}`;
+              return (
+                <li key={c.id} className="flex items-center gap-2">
+                  <Link href={`/imoveis/${c.id}`} className="min-w-0 flex-1 truncate hover:underline">
+                    {c.code} · {c.title}
+                    <span className="block text-xs text-slate-500">
+                      {price ? brl(price) : "sem preço"} · combina em {reasons!.join(", ") || "finalidade"}
+                    </span>
+                  </Link>
+                  <WhatsAppSend phone={lead.phone} text={msg} leadId={lead.id} label="Enviar" />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="space-y-2 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="font-semibold">Negócio</h2>
+          {deals?.map((d) => (
+            <Link key={d.id} href={`/negocios/${d.id}`} className="block rounded-lg bg-slate-50 p-2 text-sm hover:bg-slate-100">
+              {d.kind === "locacao" ? "Locação" : "Venda"} · {DEAL_STATUS_LABELS[d.status]}
+              {d.value ? ` · ${brl(d.value)}` : ""} →
+            </Link>
+          ))}
+          <form action={createDeal}>
+            <input type="hidden" name="lead_id" value={lead.id} />
+            <input type="hidden" name="property_id" value={lead.property_id ?? ""} />
+            <input type="hidden" name="kind" value={segment} />
+            <button className="btn-ghost">+ Abrir negócio (documentos, proposta, contrato)</button>
+          </form>
+        </section>
+
         <form action={addActivity} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
           <h2 className="font-semibold">Registrar atividade</h2>
           <input type="hidden" name="lead_id" value={lead.id} />
@@ -227,3 +424,19 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     </div>
   );
 }
+
+type MatchCandidate = Pick<
+  Property,
+  | "id"
+  | "code"
+  | "slug"
+  | "title"
+  | "purpose"
+  | "type"
+  | "sale_price"
+  | "rent_price"
+  | "bedrooms"
+  | "parking"
+  | "neighborhood"
+  | "city"
+>;
