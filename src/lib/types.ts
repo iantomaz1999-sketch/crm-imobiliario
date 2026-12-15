@@ -88,6 +88,7 @@ export const LEAD_SOURCES = [
   "Marketplace",
   "Portal (ZAP/VivaReal/OLX)",
   "Site",
+  "WhatsApp",
   "Loft",
   "Placa",
   "Outro",

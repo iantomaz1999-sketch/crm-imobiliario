@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/supabase/server";
 import { brand } from "@/lib/brand";
 import { portalIssues } from "@/lib/portals";
+import { whatsappConfigured } from "@/lib/whatsapp";
 import type { Property } from "@/lib/types";
 
 export default async function IntegrationsPage() {
@@ -69,6 +70,48 @@ export default async function IntegrationsPage() {
           </li>
           <li>Informe o link acima como a URL do seu feed. A atualização é automática.</li>
           <li>Outros portais que aceitam o padrão VRSync (o padrão de mercado) usam o mesmo link.</li>
+        </ol>
+      </section>
+
+      <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold">WhatsApp (API oficial da Meta, uso gratuito)</h2>
+        <p className={whatsappConfigured() ? "text-green-700" : "text-amber-800"}>
+          {whatsappConfigured() ? "Conectado." : "Ainda não conectado."} Quem te chama vira lead, a conversa aparece no lead e você
+          responde pelo CRM em até 24 horas. Receber é grátis e a Meta não cobra as primeiras 1.000 respostas do mês.
+        </p>
+        <dl className="space-y-1">
+          <dt className="text-xs text-slate-500">URL de callback</dt>
+          <dd className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">{`${base}/api/whatsapp`}</dd>
+          <dt className="text-xs text-slate-500">Token de verificação</dt>
+          <dd className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">
+            {process.env.WHATSAPP_VERIFY_TOKEN ?? "falta a variável WHATSAPP_VERIFY_TOKEN"}
+          </dd>
+          <dt className="text-xs text-slate-500">Política de privacidade (a Meta pede)</dt>
+          <dd className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">{`${base}/privacidade`}</dd>
+        </dl>
+        <ol className="list-decimal space-y-1 pl-5 text-slate-700">
+          <li>
+            Em{" "}
+            <a className="text-blue-700 underline" href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">developers.facebook.com/apps</a>, crie
+            um app do tipo <strong>Empresa</strong> com o caso de uso <strong>WhatsApp</strong>, ligado ao seu portfólio do Meta Business.
+          </li>
+          <li>
+            Em <strong>WhatsApp &gt; Configuração da API</strong>, adicione o seu número. Se ele já está no app WhatsApp Business do
+            celular, escolha conectar o número existente, para usar os dois juntos. Anote o <strong>ID do número de telefone</strong>.
+          </li>
+          <li>
+            Em <strong>Configurações do negócio &gt; Usuários do sistema</strong>, crie um usuário administrador, dê acesso ao app e à
+            conta do WhatsApp e gere um token <strong>sem validade</strong> com as permissões whatsapp_business_messaging e
+            whatsapp_business_management.
+          </li>
+          <li>Em <strong>Configurações do app &gt; Básico</strong>, copie a <strong>Chave secreta do app</strong>.</li>
+          <li>
+            Em <strong>WhatsApp &gt; Configuração &gt; Webhook</strong>, cole a URL de callback e o token de verificação acima e assine
+            o campo <strong>messages</strong>. Depois publique o app (modo Ativo), usando o link da política de privacidade.
+          </li>
+          <li>
+            Na Vercel, cadastre WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID e WHATSAPP_APP_SECRET e faça um novo deploy.
+          </li>
         </ol>
       </section>
 

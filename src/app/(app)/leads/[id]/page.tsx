@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { addActivity, deleteLead, toggleActivity, updateLead } from "@/app/actions/leads";
 import { createDeal, scheduleVisit, updateVisit } from "@/app/actions/crm";
 import MessagePicker from "@/components/message-picker";
+import WhatsappReply from "@/components/whatsapp-reply";
+import { whatsappConfigured, WINDOW_MS } from "@/lib/whatsapp";
 import WhatsAppSend from "@/components/whatsapp-send";
 import { brl } from "@/lib/format";
 import { matchReasons } from "@/lib/match";
@@ -25,6 +27,14 @@ import {
   type Property,
   type Stage,
 } from "@/lib/types";
+
+type WaMessage = { id: string; direction: "in" | "out"; body: string | null; status: string | null; read: boolean; created_at: string };
+
+const STATUS_LABELS: Record<string, string> = { sent: "enviada", delivered: "entregue", read: "lida", failed: "falhou" };
+
+function nowMs() {
+  return Date.now();
+}
 
 function fmt(iso: string) {
   return new Date(iso).toLocaleString("pt-BR", {
@@ -51,6 +61,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     { data: visits },
     { data: deals },
     { data: candidates },
+    { data: waMessages },
   ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
@@ -77,7 +88,19 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         .eq("status", "ativo")
         .limit(1000)
         .returns<MatchCandidate[]>(),
+      supabase
+        .from("whatsapp_messages")
+        .select("id, direction, body, status, read, created_at")
+        .eq("lead_id", id)
+        .order("created_at", { ascending: true })
+        .limit(200)
+        .returns<WaMessage[]>(),
     ]);
+  if (waMessages?.some((m) => m.direction === "in" && !m.read)) {
+    await supabase.from("whatsapp_messages").update({ read: true }).eq("lead_id", id).eq("direction", "in").eq("read", false);
+  }
+  const lastIn = [...(waMessages ?? [])].reverse().find((m) => m.direction === "in");
+  const windowOpen = !!lastIn && nowMs() - new Date(lastIn.created_at).getTime() < WINDOW_MS;
   const linked =
     lead.property_id && !properties?.some((p) => p.id === lead.property_id)
       ? (
@@ -265,6 +288,33 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
       </form>
 
       <div className="space-y-4">
+        {waMessages && waMessages.length > 0 && (
+          <section className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
+            <h2 className="font-semibold">Conversa no WhatsApp</h2>
+            <ul className="max-h-96 space-y-2 overflow-y-auto rounded-lg bg-[#efeae2] p-3 text-sm">
+              {waMessages.map((m) => (
+                <li key={m.id} className={`flex ${m.direction === "out" ? "justify-end" : ""}`}>
+                  <div className={`max-w-[85%] rounded-lg px-3 py-1.5 shadow-sm ${m.direction === "out" ? "bg-[#d9fdd3]" : "bg-white"}`}>
+                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className="text-right text-[10px] text-slate-500">
+                      {fmt(m.created_at)}
+                      {m.direction === "out" && m.status && ` · ${STATUS_LABELS[m.status] ?? m.status}`}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {windowOpen && whatsappConfigured() ? (
+              <WhatsappReply leadId={lead.id} />
+            ) : (
+              <p className="text-xs text-slate-500">
+                {windowOpen
+                  ? "Configure o WhatsApp em Integrações para responder por aqui."
+                  : "Passaram 24 horas da última mensagem do cliente. Para escrever de novo, use as mensagens prontas abaixo (1 toque)."}
+              </p>
+            )}
+          </section>
+        )}
         <section className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
           <h2 className="font-semibold">Mensagens prontas</h2>
           <MessagePicker phone={lead.phone} leadId={lead.id} options={messageOptions} />
