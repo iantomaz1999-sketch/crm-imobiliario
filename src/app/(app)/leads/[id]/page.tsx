@@ -10,6 +10,7 @@ import WhatsAppSend from "@/components/whatsapp-send";
 import { brl } from "@/lib/format";
 import { matchReasons } from "@/lib/match";
 import { fillTemplate } from "@/lib/templates";
+import { isCaptacao } from "@/lib/captacao";
 import {
   ACTIVITY_LABELS,
   DEAL_STATUS_LABELS,
@@ -145,7 +146,14 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         <Link href={`/funis/${lead.funnel_id}`} className="text-sm text-slate-500 hover:underline">
           ← {funnel?.name ?? "Voltar"}
         </Link>
-        <h1 className="text-xl font-semibold">{lead.name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-semibold">{lead.name}</h1>
+          {isCaptacao(funnel) && (
+            <Link href={`/imoveis/novo?proprietario=${lead.id}`} className="btn-ghost ml-auto">
+              + Cadastrar imóvel deste proprietário
+            </Link>
+          )}
+        </div>
       </div>
 
       <form action={updateLead} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
@@ -164,6 +172,10 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             <label className="label">E-mail</label>
             <input className="input" name="email" defaultValue={lead.email ?? ""} />
           </div>
+        </div>
+        <div>
+          <label className="label">Data de nascimento (para o lembrete de aniversário)</label>
+          <input className="input" name="birth_date" type="date" defaultValue={lead.birth_date ?? ""} />
         </div>
         <div>
           <label className="label">O que procura</label>

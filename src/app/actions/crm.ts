@@ -87,6 +87,26 @@ export async function updateVisit(formData: FormData) {
   if (visit) revalidatePath(`/leads/${visit.lead_id}`);
 }
 
+/** Marca (ou desmarca) que o cliente confirmou presença na visita. */
+export async function confirmVisit(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = text(formData, "id");
+  if (!id) return;
+  const confirmed = formData.get("confirmed") === "1";
+  const { data: visit } = await supabase
+    .from("visits")
+    .update({ confirmed_at: confirmed ? new Date().toISOString() : null })
+    .eq("id", id)
+    .select("lead_id")
+    .single();
+  if (visit && confirmed) {
+    await supabase.from("activities").insert({ lead_id: visit.lead_id, type: "visita", content: "Cliente confirmou presença na visita", done: true });
+  }
+  revalidatePath("/agenda");
+  revalidatePath("/");
+  if (visit) revalidatePath(`/leads/${visit.lead_id}`);
+}
+
 export async function deleteVisit(formData: FormData) {
   const { supabase } = await requireUser();
   const id = text(formData, "id");

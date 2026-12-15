@@ -46,6 +46,7 @@ export type Lead = {
   want_neighborhoods: string[];
   want_city: string | null;
   external_id: string | null;
+  birth_date: string | null;
   position: number;
   created_at: string;
   updated_at: string;
@@ -259,6 +260,7 @@ export type Visit = {
   status: VisitStatus;
   interest: "alto" | "medio" | "baixo" | null;
   feedback: string | null;
+  confirmed_at: string | null;
   created_at: string;
 };
 

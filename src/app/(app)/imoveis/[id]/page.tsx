@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteProperty } from "@/app/actions/properties";
+import { createDeal } from "@/app/actions/crm";
 import type { Lead, Property, PropertyConfirmation } from "@/lib/types";
 import { portalIssues } from "@/lib/portals";
 import { matchReasons, hasSearch } from "@/lib/match";
@@ -75,7 +76,34 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
           <Link href={`/imoveis/${property.id}/ficha`} className="btn-ghost">
             Ficha para imprimir
           </Link>
+          <Link href={`/imoveis/${property.id}/avaliacao`} className="btn-ghost">
+            Avaliar pelo mercado
+          </Link>
+          {property.purpose !== "locacao" && (
+            <Link href={`/calculadora?imovel=${property.id}`} className="btn-ghost">
+              Simular financiamento
+            </Link>
+          )}
         </div>
+        <form action={createDeal} className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200">
+          <span className="font-medium">Proposta e contrato em PDF:</span>
+          <input type="hidden" name="property_id" value={property.id} />
+          {property.purpose === "venda_locacao" ? (
+            <select className="input w-auto" name="kind" defaultValue="venda">
+              <option value="venda">Venda</option>
+              <option value="locacao">Locação</option>
+            </select>
+          ) : (
+            <input type="hidden" name="kind" value={property.purpose === "locacao" ? "locacao" : "venda"} />
+          )}
+          <select className="input w-auto min-w-40 flex-1" name="lead_id" defaultValue={leads?.[0]?.id ?? ""}>
+            <option value="">Cliente (opcional)...</option>
+            {[...(leads ?? []), ...matches.map((m) => m.l).filter((l) => !leads?.some((x) => x.id === l.id))].map((l) => (
+              <option key={l.id} value={l.id}>{l.name}</option>
+            ))}
+          </select>
+          <button className="btn-ghost">Gerar</button>
+        </form>
         {property.status === "ativo" && (
           <div className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
             <h2 className="mb-1 font-semibold">Leads que procuram um imóvel assim ({matches.length})</h2>
