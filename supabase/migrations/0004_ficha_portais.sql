@@ -3,32 +3,32 @@
 
 alter table public.properties
   -- Detalhes que os portais pedem
-  add column usage text not null default 'residencial'
+  add column if not exists usage text not null default 'residencial'
     check (usage in ('residencial', 'comercial', 'misto')),
-  add column unit_floor int,              -- andar do imóvel
-  add column building_floors int,         -- total de andares do prédio
-  add column year_built int,
-  add column virtual_tour_url text,
+  add column if not exists unit_floor int,              -- andar do imóvel
+  add column if not exists building_floors int,         -- total de andares do prédio
+  add column if not exists year_built int,
+  add column if not exists virtual_tour_url text,
 
   -- Locação
-  add column rent_guarantees text[] not null default '{}',  -- caucao, fiador, seguro_fianca, titulo_capitalizacao, carta_fianca
+  add column if not exists rent_guarantees text[] not null default '{}',  -- caucao, fiador, seguro_fianca, titulo_capitalizacao, carta_fianca
 
   -- Venda
-  add column accepts_financing boolean,
-  add column accepts_exchange boolean,
+  add column if not exists accepts_financing boolean,
+  add column if not exists accepts_exchange boolean,
 
   -- Documentação e captação (só a equipe vê)
-  add column registry_number text,        -- matrícula
-  add column registry_office text,        -- cartório
-  add column iptu_number text,            -- inscrição do IPTU
-  add column keys_location text,          -- onde estão as chaves
-  add column exclusive boolean not null default false,
-  add column authorization_until date,    -- validade da autorização de venda/locação
-  add column commission_pct numeric(5, 2),
-  add column owner_email text,
+  add column if not exists registry_number text,        -- matrícula
+  add column if not exists registry_office text,        -- cartório
+  add column if not exists iptu_number text,            -- inscrição do IPTU
+  add column if not exists keys_location text,          -- onde estão as chaves
+  add column if not exists exclusive boolean not null default false,
+  add column if not exists authorization_until date,    -- validade da autorização de venda/locação
+  add column if not exists commission_pct numeric(5, 2),
+  add column if not exists owner_email text,
 
   -- Divulgação
-  add column publish_portals boolean not null default true;
+  add column if not exists publish_portals boolean not null default true;
 
 -- Traz para os campos novos o que antes era marcado como item da ficha
 update public.properties set
@@ -36,7 +36,8 @@ update public.properties set
   accepts_exchange = case when 'Aceita permuta' = any(features) then true end,
   features = array_replace(
     array_remove(array_remove(features, 'Aceita financiamento'), 'Aceita permuta'),
-    'Quadra esportiva', 'Quadra poliesportiva');
+    'Quadra esportiva', 'Quadra poliesportiva')
+where features && array['Aceita financiamento', 'Aceita permuta', 'Quadra esportiva'];
 
 -- A view pública ganha os campos novos que podem aparecer no anúncio (nada da documentação nem do proprietário)
 create or replace view public.public_properties
