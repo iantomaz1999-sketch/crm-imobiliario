@@ -26,6 +26,7 @@ function leadFields(formData: FormData) {
     notes: text(formData, "notes"),
     assigned_to: text(formData, "assigned_to"),
     property_id: text(formData, "property_id"),
+    ...(formData.has("birth_date") ? { birth_date: text(formData, "birth_date") } : {}),
     ...searchFields(formData),
   };
 }

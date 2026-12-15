@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
-import { scheduleVisit, updateVisit, deleteVisit } from "@/app/actions/crm";
+import { scheduleVisit, updateVisit, deleteVisit, confirmVisit } from "@/app/actions/crm";
 import WhatsAppSend from "@/components/whatsapp-send";
 import { brand } from "@/lib/brand";
 import { VISIT_INTEREST_LABELS, VISIT_STATUS_LABELS, type Lead, type Property, type Visit } from "@/lib/types";
@@ -70,7 +70,7 @@ export default async function AgendaPage() {
     const address = p ? [p.street, p.number, p.neighborhood, p.city].filter(Boolean).join(", ") : "";
     const when = fmtFull(v.scheduled_at);
     const first = lead?.name.split(" ")[0] ?? "";
-    const toClient = `Oi, ${first}! Passando para confirmar nossa visita ${when}${p ? ` ao imóvel ${p.title}` : ""}${address ? ` (${address})` : ""}. Qualquer imprevisto, me avise por aqui. ${brand.shortName}`;
+    const toClient = `Oi, ${first}! Passando para confirmar nossa visita ${when}${p ? ` ao imóvel ${p.title}` : ""}${address ? ` (${address})` : ""}. Pode me confirmar sua presença? Qualquer imprevisto, me avise por aqui. ${brand.shortName}`;
     const toOwner = p
       ? `Olá${p.owner_name ? `, ${p.owner_name.split(" ")[0]}` : ""}! Aqui é o ${brand.shortName}. Tenho uma visita agendada ao seu imóvel (${p.code}) ${when}. Tudo certo para esse horário?`
       : "";
@@ -89,11 +89,30 @@ export default async function AgendaPage() {
             </Link>
           )}
           {feedback && <span className="text-xs text-slate-500">{fmtDay(v.scheduled_at)}</span>}
+          {!feedback && (
+            <span
+              className={`ml-auto rounded-full px-2 py-0.5 text-xs font-medium ${
+                v.confirmed_at ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"
+              }`}
+            >
+              {v.confirmed_at ? "Presença confirmada" : "Aguardando confirmação"}
+            </span>
+          )}
         </div>
         {address && <p className="text-xs text-slate-500">{address}</p>}
         {!feedback && (
           <div className="flex flex-wrap gap-2">
-            <WhatsAppSend phone={lead?.phone ?? null} text={toClient} leadId={lead?.id} label="Lembrar cliente" />
+            <WhatsAppSend
+              phone={lead?.phone ?? null}
+              text={toClient}
+              leadId={lead?.id}
+              label={v.confirmed_at ? "Lembrar cliente" : "Pedir confirmação"}
+            />
+            <form action={confirmVisit}>
+              <input type="hidden" name="id" value={v.id} />
+              <input type="hidden" name="confirmed" value={v.confirmed_at ? "0" : "1"} />
+              <button className="btn-ghost">{v.confirmed_at ? "Desfazer confirmação" : "Cliente confirmou"}</button>
+            </form>
             {p && <WhatsAppSend phone={p.owner_phone} text={toOwner} label="Avisar proprietário" />}
             <a className="btn-ghost" target="_blank" rel="noreferrer" href={googleCalendar(v, `Visita: ${lead?.name ?? ""}${p ? ` · ${p.code}` : ""}`, address)}>
               Google Agenda

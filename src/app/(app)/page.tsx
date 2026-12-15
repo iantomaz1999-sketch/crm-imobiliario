@@ -6,6 +6,8 @@ import { markConfirmationsSeen } from "@/app/actions/confirmation";
 import { confirmationWhatsapp } from "@/lib/confirmation-message";
 import WhatsAppSend from "@/components/whatsapp-send";
 import { fillTemplate } from "@/lib/templates";
+import { hasSearch, matchReasons } from "@/lib/match";
+import { authorizationState, nextAnniversary } from "@/lib/captacao";
 import {
   ACTIVITY_LABELS,
   CONFIRM_EVERY_DAYS,
@@ -31,7 +33,17 @@ type ToConfirm = Pick<
 
 type TaskRow = Activity & { leads: { id: string; name: string } | null };
 type UnreadRow = { id: string; body: string | null; created_at: string; leads: { id: string; name: string } | null };
-type VisitRow = Visit & { leads: { id: string; name: string } | null; properties: { id: string; code: string } | null };
+type VisitRow = Visit & {
+  leads: { id: string; name: string; phone: string | null } | null;
+  properties: { id: string; code: string } | null;
+};
+type NewProp = Pick<
+  Property,
+  "id" | "code" | "title" | "purpose" | "type" | "sale_price" | "rent_price" | "bedrooms" | "parking" | "neighborhood" | "city"
+>;
+type AuthProp = Pick<Property, "id" | "code" | "title" | "owner_name" | "owner_phone" | "authorization_until">;
+type BirthLead = Pick<Lead, "id" | "name" | "phone" | "birth_date">;
+type ClosedDeal = Pick<Deal, "id" | "kind" | "closed_at"> & { leads: { id: string; name: string; phone: string | null } | null };
 
 /** Primeiro dia do mês de "hoje" (horário de Brasília), no formato AAAA-MM-01. */
 function monthStart(tomorrow: Date) {
@@ -70,6 +82,11 @@ export default async function Dashboard() {
     { data: deals },
     { data: goal },
     { data: unread },
+    { data: newProps },
+    { data: searchLeads },
+    { data: authProps },
+    { data: birthLeads },
+    { data: closedDeals },
   ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
@@ -114,10 +131,10 @@ export default async function Dashboard() {
       supabase.from("message_templates").select("*").order("position").returns<MessageTemplate[]>(),
       supabase
         .from("visits")
-        .select("*, leads(id, name), properties(id, code)")
+        .select("*, leads(id, name, phone), properties(id, code)")
         .eq("status", "agendada")
         .gte("scheduled_at", new Date(tomorrow.getTime() - 86_400_000).toISOString())
-        .lt("scheduled_at", tomorrow.toISOString())
+        .lt("scheduled_at", new Date(tomorrow.getTime() + 86_400_000).toISOString())
         .order("scheduled_at")
         .returns<VisitRow[]>(),
       supabase.from("deals").select("*").neq("status", "cancelado").returns<Deal[]>(),
@@ -130,6 +147,35 @@ export default async function Dashboard() {
         .order("created_at", { ascending: false })
         .limit(50)
         .returns<UnreadRow[]>(),
+      supabase
+        .from("properties")
+        .select("id, code, title, purpose, type, sale_price, rent_price, bedrooms, parking, neighborhood, city")
+        .eq("status", "ativo")
+        .gte("created_at", new Date(tomorrow.getTime() - 8 * 86_400_000).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(20)
+        .returns<NewProp[]>(),
+      supabase
+        .from("leads")
+        .select("id, stage_id, want_purpose, want_types, want_min_price, budget, want_min_bedrooms, want_min_parking, want_neighborhoods, want_city")
+        .limit(3000)
+        .returns<Lead[]>(),
+      supabase
+        .from("properties")
+        .select("id, code, title, owner_name, owner_phone, authorization_until")
+        .in("status", ["ativo", "reservado"])
+        .not("authorization_until", "is", null)
+        .lte("authorization_until", new Date(tomorrow.getTime() + 15 * 86_400_000).toISOString().slice(0, 10))
+        .order("authorization_until")
+        .limit(20)
+        .returns<AuthProp[]>(),
+      supabase.from("leads").select("id, name, phone, birth_date").not("birth_date", "is", null).returns<BirthLead[]>(),
+      supabase
+        .from("deals")
+        .select("id, kind, closed_at, leads(id, name, phone)")
+        .eq("status", "fechado")
+        .not("closed_at", "is", null)
+        .returns<ClosedDeal[]>(),
     ]);
   const unreadByLead = new Map<string, { lead: { id: string; name: string }; count: number; last: string; body: string | null }>();
   for (const m of unread ?? []) {
@@ -180,6 +226,50 @@ export default async function Dashboard() {
     (p) => !p.confirm_requested_at || daysAgo(p.confirm_requested_at, now) >= 3,
   );
   const waiting = (toConfirmRaw ?? []).length - toConfirm.length;
+
+  // Imóveis novos (últimos 7 dias) que combinam com clientes em andamento
+  const openSearch = (searchLeads ?? []).filter((l) => stageById.get(l.stage_id)?.kind === "open" && hasSearch(l));
+  const newMatches = (newProps ?? [])
+    .map((p) => ({ p, n: openSearch.filter((l) => matchReasons(p, l)).length }))
+    .filter((m) => m.n > 0);
+
+  // Pós-venda: aniversários do cliente e da compra nos próximos 7 dias
+  const todayStr = new Date(now).toLocaleDateString("en-CA", { timeZone: "UTC" });
+  const tplBody = (name: string, fallback: string) => (templates ?? []).find((t) => t.name === name)?.body ?? fallback;
+  const postSale = [
+    ...(birthLeads ?? []).map((l) => {
+      const a = nextAnniversary(l.birth_date!, todayStr);
+      return {
+        key: `b${l.id}`,
+        lead: l,
+        days: a.days,
+        what: `Aniversário (${a.years} anos)`,
+        text: fillTemplate(tplBody("Feliz aniversário", "Feliz aniversário, {nome}! 🎉 Conte sempre comigo! {corretor}"), { nome: l.name }),
+      };
+    }),
+    ...(closedDeals ?? [])
+      .filter((d) => d.leads)
+      .map((d) => {
+        const a = nextAnniversary(d.closed_at!, todayStr);
+        return {
+          key: `d${d.id}`,
+          lead: d.leads!,
+          days: a.days,
+          what: `${a.years} ano(s) da ${d.kind === "locacao" ? "locação" : "compra"}`,
+          years: a.years,
+          text: fillTemplate(
+            tplBody("Aniversário da compra", "Oi, {nome}! Hoje faz mais um ano que você conquistou seu imóvel. 🏡 Parabéns! {corretor}"),
+            { nome: d.leads!.name },
+          ),
+        };
+      })
+      .filter((x) => x.years > 0),
+  ]
+    .filter((x) => x.days <= 7)
+    .sort((a, b) => a.days - b.days);
+
+  // Autorizações de venda vencidas ou vencendo em 15 dias
+  const authAlerts = (authProps ?? []).map((p) => ({ p, a: authorizationState(p.authorization_until, todayStr) }));
 
   const stats = [
     { label: "Leads em andamento", value: open.length, href: null },
@@ -246,21 +336,102 @@ export default async function Dashboard() {
       {todayVisits && todayVisits.length > 0 && (
         <section className="card p-4">
           <div className="mb-2 flex items-center">
-            <h2 className="font-semibold text-brand-900">Visitas de hoje</h2>
+            <h2 className="font-semibold text-brand-900">Visitas de hoje e amanhã</h2>
             <Link href="/agenda" className="ml-auto text-sm text-brand-600 hover:underline">Agenda</Link>
           </div>
           <ul className="divide-y divide-slate-100 text-sm">
-            {todayVisits.map((v) => (
-              <li key={v.id} className="flex gap-3 py-2">
-                <span className="font-semibold tabular-nums">
-                  {new Date(v.scheduled_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}
-                </span>
-                {v.leads && <Link href={`/leads/${v.leads.id}`} className="hover:underline">{v.leads.name}</Link>}
-                {v.properties && <span className="text-slate-500">{v.properties.code}</span>}
+            {todayVisits.map((v) => {
+              const isToday = new Date(v.scheduled_at).getTime() < tomorrow.getTime();
+              const time = new Date(v.scheduled_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+              return (
+                <li key={v.id} className="flex flex-wrap items-center gap-3 py-2">
+                  <span className="w-24 font-semibold tabular-nums">{isToday ? "Hoje" : "Amanhã"} {time}</span>
+                  {v.leads && <Link href={`/leads/${v.leads.id}`} className="hover:underline">{v.leads.name}</Link>}
+                  {v.properties && <span className="text-slate-500">{v.properties.code}</span>}
+                  {v.confirmed_at ? (
+                    <span className="ml-auto rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">Confirmada</span>
+                  ) : (
+                    <WhatsAppSend
+                      phone={v.leads?.phone ?? null}
+                      leadId={v.leads?.id}
+                      label="Pedir confirmação"
+                      className="btn-ghost ml-auto px-2 py-1 text-xs"
+                      text={`Oi, ${(v.leads?.name ?? "").split(" ")[0]}! Passando para confirmar nossa visita ${isToday ? "hoje" : "amanhã"} às ${time}${v.properties ? ` (imóvel ${v.properties.code})` : ""}. Pode me confirmar sua presença?`}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {newMatches.length > 0 && (
+        <section className="card border-l-4 border-brand-600 p-4">
+          <h2 className="mb-2 font-semibold text-brand-900">Imóveis novos que combinam com seus clientes</h2>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {newMatches.map(({ p, n }) => (
+              <li key={p.id} className="flex items-center gap-3 py-2">
+                <Link href={`/imoveis/${p.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                  {p.code} · {p.title}
+                </Link>
+                <Link href={`/imoveis/${p.id}`} className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-800">
+                  {n} cliente(s) compatível(is)
+                </Link>
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {(postSale.length > 0 || authAlerts.length > 0) && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {postSale.length > 0 && (
+            <section className="card p-4">
+              <h2 className="mb-2 font-semibold text-brand-900">Pós-venda: aniversários da semana</h2>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {postSale.map((x) => (
+                  <li key={x.key} className="flex items-center gap-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/leads/${x.lead.id}`} className="font-medium hover:underline">{x.lead.name}</Link>
+                      <p className="text-xs text-slate-500">
+                        {x.what} · {x.days === 0 ? "hoje" : x.days === 1 ? "amanhã" : `em ${x.days} dias`}
+                      </p>
+                    </div>
+                    <WhatsAppSend phone={x.lead.phone} text={x.text} leadId={x.lead.id} label="Parabenizar" className="btn-ghost px-2 py-1 text-xs" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {authAlerts.length > 0 && (
+            <section className="card p-4">
+              <div className="mb-2 flex items-center">
+                <h2 className="font-semibold text-brand-900">Autorizações vencendo</h2>
+                <Link href="/captacao" className="ml-auto text-sm text-brand-600 hover:underline">Captação</Link>
+              </div>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {authAlerts.map(({ p, a }) => (
+                  <li key={p.id} className="flex items-center gap-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/imoveis/${p.id}`} className="font-medium hover:underline">{p.code} · {p.title}</Link>
+                      <p className={`text-xs ${a.tone === "bad" ? "text-red-700" : "text-amber-700"}`}>{a.label}</p>
+                    </div>
+                    <WhatsAppSend
+                      phone={p.owner_phone}
+                      label="Renovar"
+                      className="btn-ghost px-2 py-1 text-xs"
+                      text={fillTemplate(
+                        tplBody("Renovar exclusividade", "Olá, {nome}! A autorização do seu imóvel{sobre_imovel} está perto de vencer. Podemos renovar?"),
+                        { nome: p.owner_name, imovel: p.code },
+                      )}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
 
       {answers && answers.length > 0 && (

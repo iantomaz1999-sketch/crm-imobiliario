@@ -72,7 +72,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export default function PropertyForm({ property }: { property?: Property }) {
+export type OwnerDefaults = { name: string | null; phone: string | null; email: string | null };
+
+export default function PropertyForm({ property, owner }: { property?: Property; owner?: OwnerDefaults }) {
   const [state, action, pending] = useActionState(saveProperty, undefined);
   const [photos, setPhotos] = useState<Photo[]>(property?.photos ?? []);
   const [uploading, setUploading] = useState(0);
@@ -455,13 +457,13 @@ export default function PropertyForm({ property }: { property?: Property }) {
       <Section title="Proprietário (só a equipe vê)">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Nome">
-            <input className="input" name="owner_name" defaultValue={p?.owner_name ?? ""} />
+            <input className="input" name="owner_name" defaultValue={p?.owner_name ?? owner?.name ?? ""} />
           </Field>
           <Field label="WhatsApp">
-            <input className="input" name="owner_phone" inputMode="tel" defaultValue={p?.owner_phone ?? ""} />
+            <input className="input" name="owner_phone" inputMode="tel" defaultValue={p?.owner_phone ?? owner?.phone ?? ""} />
           </Field>
           <Field label="E-mail">
-            <input className="input" name="owner_email" type="email" defaultValue={p?.owner_email ?? ""} />
+            <input className="input" name="owner_email" type="email" defaultValue={p?.owner_email ?? owner?.email ?? ""} />
           </Field>
         </div>
         <Field label="Observações internas">
