@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 bg-brand-900 p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 print:!hidden shrink-0 flex-col gap-6 bg-brand-900 p-4 lg:flex">
         <Link href="/" className="flex justify-center px-2 pt-1">
           <Logo variant="light" layout="full" className="h-28 w-auto" />
         </Link>
@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-brand-800 bg-brand-900 px-4 py-2 lg:hidden">
+        <header className="sticky top-0 z-20 flex items-center gap-3 print:hidden border-b border-brand-800 bg-brand-900 px-4 py-2 lg:hidden">
           <Link href="/">
             <Logo variant="light" compact />
           </Link>
@@ -59,8 +59,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <button className="text-xs text-brand-300">Sair</button>
           </form>
         </header>
-        <main className="flex flex-1 flex-col pb-20 lg:pb-0">{children}</main>
-        <AppNav part="bottom" funnels={funnels ?? []} />
+        <main className="flex flex-1 flex-col pb-20 lg:pb-0 print:pb-0">{children}</main>
+        <div className="print:hidden">
+          <AppNav part="bottom" funnels={funnels ?? []} />
+        </div>
       </div>
     </div>
   );

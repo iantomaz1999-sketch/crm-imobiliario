@@ -12,4 +12,6 @@ export const brand = {
   icon: "/logo-icon.png",
   whatsapp: process.env.NEXT_PUBLIC_WHATSAPP_CONTATO ?? "",
   instagram: "",
+  /** E-mail de contato exigido pelos portais (ZAP, Viva Real, OLX). */
+  email: process.env.CONTATO_EMAIL ?? "",
 };

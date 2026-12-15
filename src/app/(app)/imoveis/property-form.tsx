@@ -4,14 +4,27 @@ import { useActionState, useRef, useState } from "react";
 import { saveProperty } from "@/app/actions/properties";
 import { createClient } from "@/lib/supabase/client";
 import {
-  PROPERTY_FEATURES,
   PROPERTY_PURPOSE_LABELS,
   PROPERTY_STATUS_LABELS,
-  PROPERTY_TYPES,
-  PROPERTY_TYPE_LABELS,
+  PROPERTY_TYPE_GROUPS,
   type Photo,
   type Property,
 } from "@/lib/types";
+import { FEATURE_GROUPS, HAS_FLOOR, LAND_TYPES, RENT_GUARANTEES, USAGE_LABELS, VRSYNC_TYPES } from "@/lib/portals";
+
+function triValue(v: boolean | null | undefined) {
+  return v == null ? "" : v ? "sim" : "nao";
+}
+
+function TriSelect({ name, value }: { name: string; value: boolean | null | undefined }) {
+  return (
+    <select className="input" name={name} defaultValue={triValue(value)}>
+      <option value="">Não informado</option>
+      <option value="sim">Sim</option>
+      <option value="nao">Não</option>
+    </select>
+  );
+}
 
 const MAX_SIDE = 1920;
 
@@ -65,6 +78,9 @@ export default function PropertyForm({ property }: { property?: Property }) {
   const [uploading, setUploading] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [purpose, setPurpose] = useState(property?.purpose ?? "venda");
+  const [type, setType] = useState(property?.type ?? "apartamento");
+  const [usage, setUsage] = useState<string>(property?.usage ?? "residencial");
+  const isLand = LAND_TYPES.has(type);
   const [cepStatus, setCepStatus] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const folder = useRef(property?.id ?? crypto.randomUUID());
@@ -152,7 +168,7 @@ export default function PropertyForm({ property }: { property?: Property }) {
       <input type="hidden" name="photos" value={JSON.stringify(photos)} />
 
       <Section title="Anúncio">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Finalidade">
             <select
               className="input"
@@ -168,10 +184,34 @@ export default function PropertyForm({ property }: { property?: Property }) {
             </select>
           </Field>
           <Field label="Tipo de imóvel">
-            <select className="input" name="type" defaultValue={p?.type ?? "apartamento"}>
-              {PROPERTY_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {PROPERTY_TYPE_LABELS[t]}
+            <select
+              className="input"
+              name="type"
+              value={type}
+              onChange={(e) => {
+                const t = e.target.value;
+                setType(t);
+                const u = VRSYNC_TYPES[t]?.usage;
+                if (u === "C") setUsage("comercial");
+                else if (u === "R" && usage === "comercial") setUsage("residencial");
+              }}
+            >
+              {PROPERTY_TYPE_GROUPS.map((g) => (
+                <optgroup key={g.title} label={g.title}>
+                  {g.types.map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+          <Field label="Uso">
+            <select className="input" name="usage" value={usage} onChange={(e) => setUsage(e.target.value)}>
+              {Object.entries(USAGE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
                 </option>
               ))}
             </select>
@@ -194,6 +234,7 @@ export default function PropertyForm({ property }: { property?: Property }) {
               required
               maxLength={100}
               defaultValue={p?.title}
+              minLength={10}
               placeholder="Ex.: Apartamento 3 quartos com varanda gourmet no Centro"
             />
           </Field>
@@ -206,9 +247,11 @@ export default function PropertyForm({ property }: { property?: Property }) {
             className="input"
             name="description"
             rows={6}
+            maxLength={3000}
             defaultValue={p?.description ?? ""}
             placeholder="Destaque localização, acabamento, diferenciais e condições de pagamento."
           />
+          <p className="mt-1 text-xs text-slate-500">Os portais pedem entre 50 e 3.000 letras, sem links nem telefone.</p>
         </Field>
       </Section>
 
@@ -231,14 +274,37 @@ export default function PropertyForm({ property }: { property?: Property }) {
             <input className="input" name="iptu" inputMode="decimal" defaultValue={moneyValue(p?.iptu)} />
           </Field>
         </div>
+        {purpose !== "locacao" && (
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Field label="Aceita financiamento">
+              <TriSelect name="accepts_financing" value={p?.accepts_financing} />
+            </Field>
+            <Field label="Aceita permuta">
+              <TriSelect name="accepts_exchange" value={p?.accepts_exchange} />
+            </Field>
+          </div>
+        )}
+        {purpose !== "venda" && (
+          <div>
+            <p className="label">Garantias aceitas na locação</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {Object.entries(RENT_GUARANTEES).map(([k, g]) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="rent_guarantees" value={k} defaultChecked={p?.rent_guarantees?.includes(k)} />
+                  {g.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </Section>
 
       <Section title="Características">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
-          <Field label="Área útil (m²)">
+          <Field label={isLand ? "Área construída (m²)" : "Área útil (m²)"}>
             <input className="input" name="area_useful" inputMode="decimal" defaultValue={p?.area_useful ?? ""} />
           </Field>
-          <Field label="Área total (m²)">
+          <Field label={isLand ? "Área do terreno (m²)" : "Área total (m²)"}>
             <input className="input" name="area_total" inputMode="decimal" defaultValue={p?.area_total ?? ""} />
           </Field>
           <Field label="Quartos">
@@ -254,14 +320,38 @@ export default function PropertyForm({ property }: { property?: Property }) {
             <input className="input" name="parking" type="number" min={0} defaultValue={p?.parking ?? ""} />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
-          {PROPERTY_FEATURES.map((f) => (
-            <label key={f} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="features" value={f} defaultChecked={p?.features.includes(f)} />
-              {f}
-            </label>
-          ))}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+          {HAS_FLOOR.has(type) && (
+            <>
+              <Field label="Andar do imóvel">
+                <input className="input" name="unit_floor" type="number" min={0} defaultValue={p?.unit_floor ?? ""} />
+              </Field>
+              <Field label="Andares do prédio">
+                <input className="input" name="building_floors" type="number" min={1} defaultValue={p?.building_floors ?? ""} />
+              </Field>
+            </>
+          )}
+          <Field label="Ano de construção">
+            <input className="input" name="year_built" type="number" min={1800} max={2100} defaultValue={p?.year_built ?? ""} />
+          </Field>
         </div>
+      </Section>
+
+      <Section title="Itens do imóvel e do condomínio">
+        <p className="text-xs text-slate-500">Os itens marcados aparecem no site e são enviados aos portais com o nome que cada um usa.</p>
+        {FEATURE_GROUPS.map((g) => (
+          <details key={g.title} open={g.title !== "Terreno e área rural" || isLand} className="rounded-lg bg-slate-50 p-3">
+            <summary className="cursor-pointer text-sm font-medium">{g.title}</summary>
+            <div className="grid grid-cols-2 gap-2 pt-3 sm:grid-cols-3 lg:grid-cols-4">
+              {g.items.map(([f]) => (
+                <label key={f} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="features" value={f} defaultChecked={p?.features.includes(f)} />
+                  {f}
+                </label>
+              ))}
+            </div>
+          </details>
+        ))}
       </Section>
 
       <Section title="Localização">
@@ -352,18 +442,26 @@ export default function PropertyForm({ property }: { property?: Property }) {
           </label>
         </div>
         {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
-        <Field label="Vídeo (link do YouTube, opcional)">
-          <input className="input" name="video_url" defaultValue={p?.video_url ?? ""} />
-        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Vídeo (link do YouTube, opcional)">
+            <input className="input" name="video_url" defaultValue={p?.video_url ?? ""} />
+          </Field>
+          <Field label="Tour virtual 360° (link https, opcional)">
+            <input className="input" name="virtual_tour_url" defaultValue={p?.virtual_tour_url ?? ""} />
+          </Field>
+        </div>
       </Section>
 
       <Section title="Proprietário (só a equipe vê)">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Nome">
             <input className="input" name="owner_name" defaultValue={p?.owner_name ?? ""} />
           </Field>
-          <Field label="Telefone">
-            <input className="input" name="owner_phone" defaultValue={p?.owner_phone ?? ""} />
+          <Field label="WhatsApp">
+            <input className="input" name="owner_phone" inputMode="tel" defaultValue={p?.owner_phone ?? ""} />
+          </Field>
+          <Field label="E-mail">
+            <input className="input" name="owner_email" type="email" defaultValue={p?.owner_email ?? ""} />
           </Field>
         </div>
         <Field label="Observações internas">
@@ -371,10 +469,41 @@ export default function PropertyForm({ property }: { property?: Property }) {
         </Field>
       </Section>
 
+      <Section title="Documentação e captação (só a equipe vê)">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Matrícula">
+            <input className="input" name="registry_number" defaultValue={p?.registry_number ?? ""} />
+          </Field>
+          <Field label="Cartório">
+            <input className="input" name="registry_office" defaultValue={p?.registry_office ?? ""} />
+          </Field>
+          <Field label="Inscrição do IPTU">
+            <input className="input" name="iptu_number" defaultValue={p?.iptu_number ?? ""} />
+          </Field>
+          <Field label="Autorização válida até">
+            <input className="input" name="authorization_until" type="date" defaultValue={p?.authorization_until ?? ""} />
+          </Field>
+          <Field label="Comissão (%)">
+            <input className="input" name="commission_pct" inputMode="decimal" defaultValue={p?.commission_pct ?? ""} />
+          </Field>
+          <Field label="Onde estão as chaves">
+            <input className="input" name="keys_location" defaultValue={p?.keys_location ?? ""} placeholder="Ex.: com o porteiro" />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="exclusive" defaultChecked={p?.exclusive ?? false} />
+          Captação com exclusividade
+        </label>
+      </Section>
+
       <Section title="Divulgação">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="publish_meta" defaultChecked={p?.publish_meta ?? true} />
           Incluir no catálogo de anúncios do Facebook e Instagram quando estiver ativo
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="publish_portals" defaultChecked={p?.publish_portals ?? true} />
+          Enviar para ZAP Imóveis, Viva Real e OLX quando estiver ativo e com a ficha completa
         </label>
       </Section>
 
