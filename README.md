@@ -13,7 +13,8 @@ Próxima etapa do plano: integração com a Loft CRM.
    - No menu **SQL Editor**, cole o conteúdo de `supabase/migrations/0001_crm_base.sql` e clique em **Run**. Isso cria as tabelas, a segurança e os 3 funis iniciais.
    - Depois, numa nova consulta, cole `supabase/migrations/0002_imoveis.sql` e clique em **Run**. Isso cria o cadastro de imóveis e a pasta de fotos.
    - Depois rode `supabase/migrations/0003_confirmacao_proprietario.sql` (confirmação dos imóveis pelo proprietário).
-   - Por último, rode `supabase/migrations/0004_ficha_portais.sql` (ficha completa e envio para ZAP, Viva Real e OLX).
+   - Depois rode `supabase/migrations/0004_ficha_portais.sql` (ficha completa e envio para ZAP, Viva Real e OLX).
+   - Por último, rode `supabase/migrations/0005_vendas_visitas_negocios.sql` (match, visitas, mensagens, captação de leads, negócios e metas).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**

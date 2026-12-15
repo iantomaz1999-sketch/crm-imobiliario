@@ -60,6 +60,11 @@ export default async function FunnelEditPage({ params }: PageProps<"/configuraco
                     </option>
                   ))}
                 </select>
+                <label className="flex items-center gap-1 text-xs text-slate-600" title="Avisa no painel quando o lead fica esse tempo sem contato nesta etapa">
+                  Follow-up em
+                  <input className="input w-16" type="number" min={1} name="followup_days" defaultValue={s.followup_days ?? 3} />
+                  dias
+                </label>
                 <button className="btn-ghost">Salvar</button>
               </form>
               <div className="flex items-center gap-1">

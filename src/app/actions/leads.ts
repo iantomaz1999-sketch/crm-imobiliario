@@ -26,6 +26,34 @@ function leadFields(formData: FormData) {
     notes: text(formData, "notes"),
     assigned_to: text(formData, "assigned_to"),
     property_id: text(formData, "property_id"),
+    ...searchFields(formData),
+  };
+}
+
+function list(formData: FormData, key: string) {
+  return (text(formData, key) ?? "")
+    .split(/[,;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function int(formData: FormData, key: string) {
+  const n = parseInt(text(formData, key) ?? "", 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** O que o lead procura (só vem do formulário completo do lead). */
+function searchFields(formData: FormData) {
+  if (!formData.has("want_purpose")) return {};
+  const purpose = text(formData, "want_purpose");
+  return {
+    want_purpose: purpose === "venda" || purpose === "locacao" ? purpose : null,
+    want_types: formData.getAll("want_types").map(String),
+    want_min_price: money(formData, "want_min_price"),
+    want_min_bedrooms: int(formData, "want_min_bedrooms"),
+    want_min_parking: int(formData, "want_min_parking"),
+    want_neighborhoods: list(formData, "want_neighborhoods"),
+    want_city: text(formData, "want_city"),
   };
 }
 

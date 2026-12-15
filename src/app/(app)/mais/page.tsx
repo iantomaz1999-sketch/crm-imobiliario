@@ -1,0 +1,29 @@
+import Link from "next/link";
+
+const LINKS = [
+  { href: "/negocios", label: "Negócios, comissões e metas" },
+  { href: "/tarefas", label: "Tarefas" },
+  { href: "/agenda", label: "Agenda de visitas" },
+  { href: "/imoveis/ficha-em-branco", label: "Ficha de imóvel em branco" },
+  { href: "/configuracoes/mensagens", label: "Mensagens prontas de WhatsApp" },
+  { href: "/configuracoes/funis", label: "Configurar funis e follow-up" },
+  { href: "/configuracoes/integracoes", label: "Integrações (Meta, portais, captação de leads)" },
+  { href: "/vitrine", label: "Ver meu portal ↗" },
+];
+
+export default function MorePage() {
+  return (
+    <div className="mx-auto w-full max-w-md space-y-2 p-4">
+      <h1 className="text-lg font-semibold">Mais</h1>
+      <ul className="divide-y divide-slate-100 rounded-xl bg-white ring-1 ring-slate-200">
+        {LINKS.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className="block px-4 py-3 text-sm hover:bg-slate-50">
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

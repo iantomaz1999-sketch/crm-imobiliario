@@ -1,0 +1,199 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/supabase/server";
+import { scheduleVisit, updateVisit, deleteVisit } from "@/app/actions/crm";
+import WhatsAppSend from "@/components/whatsapp-send";
+import { brand } from "@/lib/brand";
+import { VISIT_INTEREST_LABELS, VISIT_STATUS_LABELS, type Lead, type Property, type Visit } from "@/lib/types";
+
+const TZ = "America/Sao_Paulo";
+const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: TZ });
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+const fmtFull = (iso: string) => `${fmtDay(iso)} às ${fmtTime(iso)}`;
+
+function nowMs() {
+  return Date.now();
+}
+
+/** Link do Google Agenda com o evento já preenchido (1 hora). */
+function googleCalendar(v: Visit, title: string, address: string) {
+  const start = new Date(v.scheduled_at);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${f(start)}/${f(end)}`, location: address });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+type VisitLead = Pick<Lead, "id" | "name" | "phone">;
+type VisitProperty = Pick<
+  Property,
+  "id" | "code" | "title" | "slug" | "street" | "number" | "neighborhood" | "city" | "owner_name" | "owner_phone"
+>;
+
+export default async function AgendaPage() {
+  const { supabase } = await requireUser();
+  const now = nowMs();
+  const since = new Date(now - 30 * 86400000).toISOString();
+  const { data: visits } = await supabase
+    .from("visits")
+    .select("*")
+    .gte("scheduled_at", since)
+    .order("scheduled_at")
+    .returns<Visit[]>();
+  const leadIds = [...new Set((visits ?? []).map((v) => v.lead_id))];
+  const propIds = [...new Set((visits ?? []).map((v) => v.property_id).filter(Boolean))] as string[];
+  const [{ data: leads }, { data: props }, { data: allLeads }] = await Promise.all([
+    supabase.from("leads").select("id, name, phone").in("id", leadIds).returns<VisitLead[]>(),
+    supabase
+      .from("properties")
+      .select("id, code, title, slug, street, number, neighborhood, city, owner_name, owner_phone")
+      .in("id", propIds)
+      .returns<VisitProperty[]>(),
+    supabase.from("leads").select("id, name").order("updated_at", { ascending: false }).limit(300).returns<VisitLead[]>(),
+  ]);
+  const leadOf = (id: string) => leads?.find((l) => l.id === id);
+  const propOf = (id: string | null) => props?.find((p) => p.id === id);
+
+  const upcoming = (visits ?? []).filter((v) => v.status === "agendada" && new Date(v.scheduled_at).getTime() >= now - 2 * 3600000);
+  const pending = (visits ?? []).filter((v) => v.status === "agendada" && new Date(v.scheduled_at).getTime() < now - 2 * 3600000);
+  const done = (visits ?? []).filter((v) => v.status !== "agendada").reverse().slice(0, 20);
+
+  const groups = new Map<string, Visit[]>();
+  for (const v of upcoming) {
+    const k = fmtDay(v.scheduled_at);
+    groups.set(k, [...(groups.get(k) ?? []), v]);
+  }
+
+  function Card({ v, feedback }: { v: Visit; feedback?: boolean }) {
+    const lead = leadOf(v.lead_id);
+    const p = propOf(v.property_id);
+    const address = p ? [p.street, p.number, p.neighborhood, p.city].filter(Boolean).join(", ") : "";
+    const when = fmtFull(v.scheduled_at);
+    const first = lead?.name.split(" ")[0] ?? "";
+    const toClient = `Oi, ${first}! Passando para confirmar nossa visita ${when}${p ? ` ao imóvel ${p.title}` : ""}${address ? ` (${address})` : ""}. Qualquer imprevisto, me avise por aqui. ${brand.shortName}`;
+    const toOwner = p
+      ? `Olá${p.owner_name ? `, ${p.owner_name.split(" ")[0]}` : ""}! Aqui é o ${brand.shortName}. Tenho uma visita agendada ao seu imóvel (${p.code}) ${when}. Tudo certo para esse horário?`
+      : "";
+    return (
+      <li className="space-y-2 rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="text-base font-semibold">{fmtTime(v.scheduled_at)}</span>
+          {lead && (
+            <Link href={`/leads/${lead.id}`} className="font-medium hover:underline">
+              {lead.name}
+            </Link>
+          )}
+          {p && (
+            <Link href={`/imoveis/${p.id}`} className="text-slate-600 hover:underline">
+              {p.code} · {p.title}
+            </Link>
+          )}
+          {feedback && <span className="text-xs text-slate-500">{fmtDay(v.scheduled_at)}</span>}
+        </div>
+        {address && <p className="text-xs text-slate-500">{address}</p>}
+        {!feedback && (
+          <div className="flex flex-wrap gap-2">
+            <WhatsAppSend phone={lead?.phone ?? null} text={toClient} leadId={lead?.id} label="Lembrar cliente" />
+            {p && <WhatsAppSend phone={p.owner_phone} text={toOwner} label="Avisar proprietário" />}
+            <a className="btn-ghost" target="_blank" rel="noreferrer" href={googleCalendar(v, `Visita: ${lead?.name ?? ""}${p ? ` · ${p.code}` : ""}`, address)}>
+              Google Agenda
+            </a>
+          </div>
+        )}
+        <form action={updateVisit} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={v.id} />
+          <select className="input w-auto" name="status" defaultValue="realizada">
+            <option value="realizada">Realizada</option>
+            <option value="nao_compareceu">Cliente não foi</option>
+            <option value="cancelada">Cancelada</option>
+          </select>
+          <select className="input w-auto" name="interest" defaultValue="">
+            <option value="">Interesse...</option>
+            {Object.entries(VISIT_INTEREST_LABELS).map(([k, l]) => (
+              <option key={k} value={k}>{l}</option>
+            ))}
+          </select>
+          <input className="input min-w-40 flex-1" name="feedback" placeholder="Como foi a visita?" />
+          <button className="btn-ghost">Registrar</button>
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-4">
+      <h1 className="text-lg font-semibold">Agenda de visitas</h1>
+
+      <form action={scheduleVisit} className="grid gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <input type="hidden" name="back" value="agenda" />
+        <select className="input" name="lead_id" required defaultValue="">
+          <option value="" disabled>Cliente...</option>
+          {allLeads?.map((l) => (
+            <option key={l.id} value={l.id}>{l.name}</option>
+          ))}
+        </select>
+        <PropertySelect />
+        <input className="input" name="scheduled_at" type="datetime-local" required aria-label="Data e hora" />
+        <button className="btn">Agendar</button>
+      </form>
+
+      {pending.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold text-amber-800">Como foram estas visitas? ({pending.length})</h2>
+          <ul className="space-y-2">{pending.map((v) => <Card key={v.id} v={v} feedback />)}</ul>
+        </section>
+      )}
+
+      <section className="space-y-4">
+        <h2 className="font-semibold">Próximas visitas</h2>
+        {upcoming.length === 0 && <p className="text-sm text-slate-500">Nenhuma visita agendada.</p>}
+        {[...groups.entries()].map(([day, list]) => (
+          <div key={day} className="space-y-2">
+            <h3 className="text-sm font-medium capitalize text-slate-600">{day}</h3>
+            <ul className="space-y-2">{list.map((v) => <Card key={v.id} v={v} />)}</ul>
+          </div>
+        ))}
+      </section>
+
+      {done.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Últimas visitas</h2>
+          <ul className="divide-y divide-slate-100 rounded-xl bg-white text-sm ring-1 ring-slate-200">
+            {done.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <span className="text-slate-500">{new Date(v.scheduled_at).toLocaleDateString("pt-BR", { timeZone: TZ })}</span>
+                <span className="font-medium">{leadOf(v.lead_id)?.name}</span>
+                <span className="text-slate-600">{propOf(v.property_id)?.code}</span>
+                <span className="rounded bg-slate-100 px-1.5 text-xs">{VISIT_STATUS_LABELS[v.status]}</span>
+                {v.interest && <span className="text-xs">{VISIT_INTEREST_LABELS[v.interest]}</span>}
+                {v.feedback && <span className="w-full text-xs text-slate-500">{v.feedback}</span>}
+                <form action={deleteVisit} className="ml-auto">
+                  <input type="hidden" name="id" value={v.id} />
+                  <button className="text-xs text-red-600 hover:underline">Excluir</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+async function PropertySelect() {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("properties")
+    .select("id, code, title")
+    .in("status", ["ativo", "reservado"])
+    .order("code")
+    .returns<Pick<Property, "id" | "code" | "title">[]>();
+  return (
+    <select className="input" name="property_id" defaultValue="">
+      <option value="">Imóvel...</option>
+      {data?.map((p) => (
+        <option key={p.id} value={p.id}>{p.code} · {p.title}</option>
+      ))}
+    </select>
+  );
+}

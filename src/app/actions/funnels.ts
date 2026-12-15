@@ -98,7 +98,12 @@ export async function updateStage(formData: FormData) {
   const kind = (text(formData, "kind") ?? "open") as StageKind;
   await supabase
     .from("stages")
-    .update({ name, color: text(formData, "color") ?? "#64748b", kind })
+    .update({
+      name,
+      color: text(formData, "color") ?? "#64748b",
+      kind,
+      followup_days: Math.max(1, parseInt(text(formData, "followup_days") ?? "3", 10) || 3),
+    })
     .eq("id", id);
   refresh();
 }

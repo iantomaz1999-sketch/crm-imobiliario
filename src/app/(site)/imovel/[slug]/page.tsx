@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Gallery from "@/components/gallery";
 import PropertyCard from "@/components/property-card";
+import LeadForm from "@/components/lead-form";
 import { brand } from "@/lib/brand";
 import { brl, whatsappLink } from "@/lib/format";
 import { getPublicProperty, listPublicProperties } from "@/lib/public-properties";
@@ -177,6 +178,7 @@ export default async function PublicPropertyPage({ params }: PageProps<"/imovel/
                 Agendar visita
               </a>
             )}
+            <LeadForm code={p.code} />
             <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={brand.icon} alt="" className="h-11 w-11 rounded-full bg-brand-900 p-1.5" />

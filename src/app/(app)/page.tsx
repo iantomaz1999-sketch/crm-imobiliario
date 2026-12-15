@@ -4,11 +4,18 @@ import { brl } from "@/lib/format";
 import ConfirmButton from "@/components/confirm-button";
 import { markConfirmationsSeen } from "@/app/actions/confirmation";
 import { confirmationWhatsapp } from "@/lib/confirmation-message";
+import WhatsAppSend from "@/components/whatsapp-send";
+import { fillTemplate } from "@/lib/templates";
 import {
   ACTIVITY_LABELS,
   CONFIRM_EVERY_DAYS,
   CONFIRMATION_LABELS,
+  dealCommission,
   type Activity,
+  type Deal,
+  type Goal,
+  type MessageTemplate,
+  type Visit,
   type Funnel,
   type Lead,
   type Property,
@@ -23,6 +30,13 @@ type ToConfirm = Pick<
 >;
 
 type TaskRow = Activity & { leads: { id: string; name: string } | null };
+type VisitRow = Visit & { leads: { id: string; name: string } | null; properties: { id: string; code: string } | null };
+
+/** Primeiro dia do mês de "hoje" (horário de Brasília), no formato AAAA-MM-01. */
+function monthStart(tomorrow: Date) {
+  const today = new Date(tomorrow.getTime() - 86_400_000);
+  return today.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }).slice(0, 8) + "01";
+}
 
 function daysAgo(iso: string, now: number) {
   return Math.floor((now - new Date(iso).getTime()) / 86_400_000);
@@ -49,10 +63,18 @@ export default async function Dashboard() {
     { count: draftProps },
     { data: answers },
     { data: toConfirmRaw },
+    { data: recentContacts },
+    { data: templates },
+    { data: todayVisits },
+    { data: deals },
+    { data: goal },
   ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
-      supabase.from("leads").select("id, name, funnel_id, stage_id, updated_at, created_at, budget, phone").returns<Lead[]>(),
+      supabase
+        .from("leads")
+        .select("id, name, funnel_id, stage_id, updated_at, created_at, stage_changed_at, budget, phone")
+        .returns<Lead[]>(),
       supabase
         .from("activities")
         .select("*, leads(id, name)")
@@ -79,17 +101,57 @@ export default async function Dashboard() {
         .order("confirmed_at", { ascending: true, nullsFirst: true })
         .limit(30)
         .returns<ToConfirm[]>(),
+      supabase
+        .from("activities")
+        .select("lead_id, created_at")
+        .neq("type", "mudanca_etapa")
+        .gte("created_at", new Date(tomorrow.getTime() - 90 * 86_400_000).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(5000)
+        .returns<{ lead_id: string; created_at: string }[]>(),
+      supabase.from("message_templates").select("*").order("position").returns<MessageTemplate[]>(),
+      supabase
+        .from("visits")
+        .select("*, leads(id, name), properties(id, code)")
+        .eq("status", "agendada")
+        .gte("scheduled_at", new Date(tomorrow.getTime() - 86_400_000).toISOString())
+        .lt("scheduled_at", tomorrow.toISOString())
+        .order("scheduled_at")
+        .returns<VisitRow[]>(),
+      supabase.from("deals").select("*").neq("status", "cancelado").returns<Deal[]>(),
+      supabase.from("goals").select("*").eq("month", monthStart(tomorrow)).maybeSingle<Goal>(),
     ]);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
   const now = tomorrow.getTime() - 86_400_000; // início de hoje, estável por requisição
   const stageById = new Map((stages ?? []).map((s) => [s.id, s]));
   const open = (leads ?? []).filter((l) => stageById.get(l.stage_id)?.kind === "open");
+  // Último contato = atividade mais recente (ou a entrada na etapa, o que for mais novo)
+  const lastContact = new Map<string, string>();
+  for (const a of recentContacts ?? []) if (!lastContact.has(a.lead_id)) lastContact.set(a.lead_id, a.created_at);
   const stale = open
-    .map((l) => ({ ...l, idle: daysAgo(l.updated_at, now) }))
-    .filter((l) => l.idle >= 3)
-    .sort((a, b) => b.idle - a.idle)
-    .slice(0, 8);
+    .map((l) => {
+      const last = [lastContact.get(l.id), l.stage_changed_at, l.created_at].filter(Boolean).sort().at(-1)!;
+      const limit = stageById.get(l.stage_id)?.followup_days ?? 3;
+      return { ...l, idle: daysAgo(last, now), limit };
+    })
+    .filter((l) => l.idle >= l.limit)
+    .sort((a, b) => b.idle - b.limit - (a.idle - a.limit))
+    .slice(0, 10);
+  const followupText = (l: Pick<Lead, "name" | "stage_id">) => {
+    const t =
+      (templates ?? []).find((x) => x.stage_id === l.stage_id) ??
+      (templates ?? []).find((x) => x.name === "Retomar contato");
+    return fillTemplate(t?.body ?? "Oi, {nome}, tudo bem? Passando para saber como posso te ajudar.", { nome: l.name });
+  };
+
+  // Comissões e metas do mês
+  const month = monthStart(tomorrow);
+  const closed = (deals ?? []).filter((d) => d.status === "fechado");
+  const closedMonth = closed.filter((d) => (d.closed_at ?? "") >= month);
+  const commissionMonth = closedMonth.reduce((s, d) => s + dealCommission(d), 0);
+  const toReceive = closed.reduce((s, d) => s + Math.max(0, dealCommission(d) - d.commission_received), 0);
+  const inProgress = (deals ?? []).filter((d) => d.status === "em_andamento");
   const newThisWeek = (leads ?? []).filter((l) => daysAgo(l.created_at, now) < 7).length;
   const wonThisMonth = (leads ?? []).filter((l) => {
     const s = stageById.get(l.stage_id);
@@ -105,7 +167,7 @@ export default async function Dashboard() {
   const stats = [
     { label: "Leads em andamento", value: open.length, href: null },
     { label: "Novos nos últimos 7 dias", value: newThisWeek, href: null },
-    { label: "Negócios fechados (30 dias)", value: wonThisMonth, href: null },
+    { label: "Negócios fechados (30 dias)", value: Math.max(wonThisMonth, closedMonth.length), href: "/negocios" },
     { label: "Imóveis ativos", value: activeProps ?? 0, href: "/imoveis?status=ativo", note: draftProps ? `${draftProps} em rascunho` : null },
   ];
 
@@ -134,6 +196,38 @@ export default async function Dashboard() {
           );
         })}
       </div>
+
+      <section className="card grid gap-4 p-4 sm:grid-cols-3">
+        <GoalBar label="Comissão do mês" value={commissionMonth} target={goal?.commission_target ?? null} money />
+        <GoalBar label="Negócios fechados no mês" value={closedMonth.length} target={goal?.deals_target ?? null} />
+        <div>
+          <p className="text-sm text-slate-600">Comissão a receber</p>
+          <p className="text-2xl font-semibold text-brand-800">{brl(toReceive)}</p>
+          <Link href="/negocios" className="text-xs text-brand-600 hover:underline">
+            {inProgress.length} negócio(s) em andamento · definir metas
+          </Link>
+        </div>
+      </section>
+
+      {todayVisits && todayVisits.length > 0 && (
+        <section className="card p-4">
+          <div className="mb-2 flex items-center">
+            <h2 className="font-semibold text-brand-900">Visitas de hoje</h2>
+            <Link href="/agenda" className="ml-auto text-sm text-brand-600 hover:underline">Agenda</Link>
+          </div>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {todayVisits.map((v) => (
+              <li key={v.id} className="flex gap-3 py-2">
+                <span className="font-semibold tabular-nums">
+                  {new Date(v.scheduled_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}
+                </span>
+                {v.leads && <Link href={`/leads/${v.leads.id}`} className="hover:underline">{v.leads.name}</Link>}
+                {v.properties && <span className="text-slate-500">{v.properties.code}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {answers && answers.length > 0 && (
         <section className="card border-l-4 border-accent-500 p-4">
@@ -202,7 +296,7 @@ export default async function Dashboard() {
         </section>
 
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold text-brand-900">Leads parados há 3 dias ou mais</h2>
+          <h2 className="mb-3 font-semibold text-brand-900">Follow-up: leads sem contato</h2>
           {stale.length ? (
             <ul className="divide-y divide-slate-100 text-sm">
               {stale.map((l) => (
@@ -215,6 +309,7 @@ export default async function Dashboard() {
                     </p>
                   </div>
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{l.idle} dias</span>
+                  <WhatsAppSend phone={l.phone} text={followupText(l)} leadId={l.id} label="Chamar" className="btn-ghost px-2 py-1 text-xs" />
                 </li>
               ))}
             </ul>
@@ -306,6 +401,27 @@ export default async function Dashboard() {
           <Link className="btn" href="/configuracoes/funis">Criar o primeiro funil</Link>
         )}
       </section>
+    </div>
+  );
+}
+
+function GoalBar({ label, value, target, money = false }: { label: string; value: number; target: number | null; money?: boolean }) {
+  const pct = target ? Math.min(100, Math.round((value / target) * 100)) : null;
+  const show = (n: number) => (money ? brl(n) : String(n));
+  return (
+    <div>
+      <p className="text-sm text-slate-600">{label}</p>
+      <p className="text-2xl font-semibold text-brand-800">
+        {show(value)}
+        {target ? <span className="text-sm font-normal text-slate-500"> de {show(target)}</span> : null}
+      </p>
+      {pct != null ? (
+        <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full rounded-full bg-accent-500" style={{ width: `${pct}%` }} />
+        </div>
+      ) : (
+        <Link href="/negocios" className="text-xs text-brand-600 hover:underline">Definir meta</Link>
+      )}
     </div>
   );
 }
