@@ -2,13 +2,16 @@
 
 CRM com funis de atendimento editáveis (Venda, Locação, Captação e quantos mais você quiser), ficha do lead com histórico, tarefas e WhatsApp em um toque. Funciona no computador e no celular.
 
-Próximas etapas do plano: cadastro de imóveis no estilo portal, feed XML para a Meta e integração com a Loft CRM.
+Inclui também o cadastro de imóveis no estilo portal, com fotos e página pública para divulgar.
+
+Próximas etapas do plano: feed XML para a Meta, botão de publicação no Marketplace e integração com a Loft CRM.
 
 ## Como colocar no ar (cerca de 15 minutos)
 
 1. **Banco de dados (Supabase, plano gratuito)**
    - Crie uma conta em [supabase.com](https://supabase.com) e um projeto novo (região São Paulo).
    - No menu **SQL Editor**, cole o conteúdo de `supabase/migrations/0001_crm_base.sql` e clique em **Run**. Isso cria as tabelas, a segurança e os 3 funis iniciais.
+   - Depois, numa nova consulta, cole `supabase/migrations/0002_imoveis.sql` e clique em **Run**. Isso cria o cadastro de imóveis e a pasta de fotos.
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
@@ -16,6 +19,8 @@ Próximas etapas do plano: cadastro de imóveis no estilo portal, feed XML para 
    - Em **Environment Variables**, adicione:
      - `NEXT_PUBLIC_SUPABASE_URL` = a Project URL
      - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = a chave anon
+     - `NEXT_PUBLIC_NOME_IMOBILIARIA` = o nome que aparece na página pública dos imóveis
+     - `NEXT_PUBLIC_WHATSAPP_CONTATO` = o WhatsApp que recebe os interessados, com DDD (ex.: 17999999999)
    - Clique em **Deploy**.
 
 3. **Primeiro acesso**
@@ -32,6 +37,10 @@ Próximas etapas do plano: cadastro de imóveis no estilo portal, feed XML para 
 - **Histórico automático:** cada mudança de etapa fica registrada.
 - **Atividades e tarefas:** ligações, visitas, WhatsApp, notas e tarefas com data. A tela *Tarefas* mostra o que está pendente.
 - **Alerta de lead parado:** o card mostra há quantos dias o lead está sem ação.
+- **Cadastro de imóveis estilo portal:** finalidade, tipo, valores (venda, aluguel, condomínio, IPTU), áreas, cômodos, diferenciais, endereço com busca por CEP, mapa, vídeo e dados do proprietário (só a equipe vê).
+- **Fotos:** envio pelo celular ou computador, já reduzidas para carregar rápido, com capa e ordem ajustáveis.
+- **Página pública do imóvel** (`/imovel/...`): galeria, ficha, mapa e botão de WhatsApp, com prévia bonita ao compartilhar no WhatsApp e no Facebook. Só aparece quando o imóvel está *Ativo* ou *Reservado*, e o número da casa só aparece se você marcar.
+- **Lead ligado ao imóvel:** na ficha do lead você escolhe o imóvel de interesse, e o imóvel mostra quem está interessado.
 
 ## Desenvolvimento local
 

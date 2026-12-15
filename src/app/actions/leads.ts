@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import type { ActivityType } from "@/lib/types";
+import { parseMoney } from "@/lib/format";
 
 function text(formData: FormData, key: string) {
   const v = formData.get(key);
@@ -11,12 +12,7 @@ function text(formData: FormData, key: string) {
 }
 
 function money(formData: FormData, key: string) {
-  const v = text(formData, key);
-  if (!v) return null;
-  // Aceita "450.000,00", "450000" ou "450000.50"
-  const normalized = v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v;
-  const n = Number(normalized.replace(/[^\d.]/g, ""));
-  return Number.isFinite(n) ? n : null;
+  return parseMoney(text(formData, key));
 }
 
 function leadFields(formData: FormData) {
@@ -29,6 +25,7 @@ function leadFields(formData: FormData) {
     budget: money(formData, "budget"),
     notes: text(formData, "notes"),
     assigned_to: text(formData, "assigned_to"),
+    property_id: text(formData, "property_id"),
   };
 }
 

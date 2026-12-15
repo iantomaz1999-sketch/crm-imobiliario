@@ -30,6 +30,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 {f.name}
               </Link>
             ))}
+            <Link href="/imoveis" className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100">
+              Imóveis
+            </Link>
             <Link href="/tarefas" className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100">
               Tarefas
             </Link>

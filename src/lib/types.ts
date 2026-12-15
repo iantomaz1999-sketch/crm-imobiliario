@@ -36,6 +36,7 @@ export type Lead = {
   notes: string | null;
   assigned_to: string | null;
   loft_id: string | null;
+  property_id: string | null;
   position: number;
   created_at: string;
   updated_at: string;
@@ -81,4 +82,125 @@ export const LEAD_SOURCES = [
   "Loft",
   "Placa",
   "Outro",
+];
+
+export type PropertyStatus = "rascunho" | "ativo" | "reservado" | "vendido" | "alugado" | "inativo";
+export type PropertyPurpose = "venda" | "locacao" | "venda_locacao";
+
+export type Photo = { url: string; path: string };
+
+export type Property = {
+  id: string;
+  code: string;
+  slug: string;
+  status: PropertyStatus;
+  purpose: PropertyPurpose;
+  type: string;
+  title: string;
+  description: string | null;
+  sale_price: number | null;
+  rent_price: number | null;
+  condo_fee: number | null;
+  iptu: number | null;
+  area_useful: number | null;
+  area_total: number | null;
+  bedrooms: number | null;
+  suites: number | null;
+  bathrooms: number | null;
+  parking: number | null;
+  zip: string | null;
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  show_address: boolean;
+  features: string[];
+  photos: Photo[];
+  video_url: string | null;
+  owner_name: string | null;
+  owner_phone: string | null;
+  owner_notes: string | null;
+  loft_id: string | null;
+  publish_meta: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
+  rascunho: "Rascunho",
+  ativo: "Ativo",
+  reservado: "Reservado",
+  vendido: "Vendido",
+  alugado: "Alugado",
+  inativo: "Inativo",
+};
+
+export const PROPERTY_PURPOSE_LABELS: Record<PropertyPurpose, string> = {
+  venda: "Venda",
+  locacao: "Locação",
+  venda_locacao: "Venda e locação",
+};
+
+export const PROPERTY_TYPES = [
+  "apartamento",
+  "casa",
+  "casa_condominio",
+  "sobrado",
+  "kitnet",
+  "cobertura",
+  "terreno",
+  "lote_condominio",
+  "chacara",
+  "sitio_fazenda",
+  "sala_comercial",
+  "loja",
+  "galpao",
+  "predio",
+] as const;
+
+export const PROPERTY_TYPE_LABELS: Record<string, string> = {
+  apartamento: "Apartamento",
+  casa: "Casa",
+  casa_condominio: "Casa em condomínio",
+  sobrado: "Sobrado",
+  kitnet: "Kitnet / Studio",
+  cobertura: "Cobertura",
+  terreno: "Terreno",
+  lote_condominio: "Lote em condomínio",
+  chacara: "Chácara",
+  sitio_fazenda: "Sítio / Fazenda",
+  sala_comercial: "Sala comercial",
+  loja: "Loja / Ponto comercial",
+  galpao: "Galpão",
+  predio: "Prédio",
+};
+
+export const PROPERTY_FEATURES = [
+  "Piscina",
+  "Churrasqueira",
+  "Área gourmet",
+  "Academia",
+  "Salão de festas",
+  "Playground",
+  "Quadra esportiva",
+  "Portaria 24h",
+  "Elevador",
+  "Varanda / sacada",
+  "Ar-condicionado",
+  "Armários planejados",
+  "Cozinha americana",
+  "Lavanderia",
+  "Quintal",
+  "Jardim",
+  "Aquecimento solar",
+  "Energia solar",
+  "Mobiliado",
+  "Aceita pet",
+  "Aceita financiamento",
+  "Aceita permuta",
+  "Escritura OK",
 ];

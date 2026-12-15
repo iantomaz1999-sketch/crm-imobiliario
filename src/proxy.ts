@@ -43,6 +43,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Tudo, exceto arquivos estáticos, imagens e o feed público de imóveis.
-    "/((?!_next/static|_next/image|favicon.ico|feed|imovel|.*\\.(?:svg|png|jpg|jpeg|gif|webp|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|feed|imovel/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|xml)$).*)",
   ],
 };

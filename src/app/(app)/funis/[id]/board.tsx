@@ -4,20 +4,12 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { moveLead } from "@/app/actions/leads";
 import type { Lead, Profile, Stage } from "@/lib/types";
+import { brl as formatMoney, whatsappLink } from "@/lib/format";
 
 function daysSince(iso: string) {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
 }
 
-function formatMoney(n: number | null) {
-  if (n == null) return null;
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-}
-
-function whatsappLink(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return `https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`;
-}
 
 export default function Board({
   stages,

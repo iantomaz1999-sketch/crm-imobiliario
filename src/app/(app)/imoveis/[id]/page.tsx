@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/supabase/server";
+import { deleteProperty } from "@/app/actions/properties";
+import type { Lead, Property } from "@/lib/types";
+import PropertyForm from "../property-form";
+import ShareBox from "./share-box";
+
+export default async function EditPropertyPage({ params, searchParams }: PageProps<"/imoveis/[id]">) {
+  const { id } = await params;
+  const { salvo } = await searchParams;
+  const { supabase } = await requireUser();
+  const [{ data: property }, { data: leads }] = await Promise.all([
+    supabase.from("properties").select("*").eq("id", id).maybeSingle<Property>(),
+    supabase
+      .from("leads")
+      .select("id, name, phone")
+      .eq("property_id", id)
+      .returns<Pick<Lead, "id" | "name" | "phone">[]>(),
+  ]);
+  if (!property) notFound();
+
+  return (
+    <div>
+      <div className="mx-auto max-w-4xl space-y-3 px-4 pt-4">
+        <Link href="/imoveis" className="text-sm text-slate-500 hover:underline">← Imóveis</Link>
+        <h1 className="text-xl font-semibold">
+          {property.title} <span className="text-sm font-normal text-slate-500">{property.code}</span>
+        </h1>
+        {salvo && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Imóvel salvo.</p>}
+        <ShareBox property={property} />
+        {leads && leads.length > 0 && (
+          <div className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+            <h2 className="mb-2 font-semibold">Leads interessados ({leads.length})</h2>
+            <ul className="flex flex-wrap gap-2">
+              {leads.map((l) => (
+                <li key={l.id}>
+                  <Link href={`/leads/${l.id}`} className="rounded-md bg-slate-100 px-2 py-1 hover:bg-slate-200">
+                    {l.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <PropertyForm property={property} />
+      <form action={deleteProperty} className="mx-auto max-w-4xl px-4 pb-8">
+        <input type="hidden" name="id" value={property.id} />
+        <button className="text-sm text-red-600 hover:underline">Excluir imóvel e fotos</button>
+      </form>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import {
   type Funnel,
   type Lead,
   type Profile,
+  type Property,
   type Stage,
 } from "@/lib/types";
 
@@ -27,8 +28,13 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const { data: lead } = await supabase.from("leads").select("*").eq("id", id).maybeSingle<Lead>();
   if (!lead) notFound();
 
-  const [{ data: funnels }, { data: stages }, { data: profiles }, { data: activities }] =
-    await Promise.all([
+  const [
+    { data: funnels },
+    { data: stages },
+    { data: profiles },
+    { data: activities },
+    { data: properties },
+  ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
       supabase.from("profiles").select("id, full_name").returns<Profile[]>(),
@@ -38,7 +44,25 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         .eq("lead_id", id)
         .order("created_at", { ascending: false })
         .returns<Activity[]>(),
+      supabase
+        .from("properties")
+        .select("id, code, title, status")
+        .in("status", ["ativo", "reservado", "rascunho"])
+        .order("updated_at", { ascending: false })
+        .limit(500)
+        .returns<Pick<Property, "id" | "code" | "title" | "status">[]>(),
     ]);
+  const linked =
+    lead.property_id && !properties?.some((p) => p.id === lead.property_id)
+      ? (
+          await supabase
+            .from("properties")
+            .select("id, code, title, status")
+            .eq("id", lead.property_id)
+            .maybeSingle<Pick<Property, "id" | "code" | "title" | "status">>()
+        ).data
+      : null;
+  const propertyOptions = [...(linked ? [linked] : []), ...(properties ?? [])];
 
   const funnel = funnels?.find((f) => f.id === lead.funnel_id);
 
@@ -105,6 +129,22 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           <p className="mt-1 text-xs text-slate-500">
             Dá para mudar o lead de funil escolhendo uma etapa de outro funil.
           </p>
+        </div>
+        <div>
+          <label className="label">Imóvel de interesse</label>
+          <select className="input" name="property_id" defaultValue={lead.property_id ?? ""}>
+            <option value="">—</option>
+            {propertyOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.code} · {p.title}
+              </option>
+            ))}
+          </select>
+          {lead.property_id && (
+            <Link href={`/imoveis/${lead.property_id}`} className="mt-1 inline-block text-xs text-blue-700 underline">
+              Abrir imóvel
+            </Link>
+          )}
         </div>
         <div>
           <label className="label">Responsável</label>
