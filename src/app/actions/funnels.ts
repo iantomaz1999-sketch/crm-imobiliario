@@ -1,0 +1,143 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/supabase/server";
+import type { StageKind } from "@/lib/types";
+
+function text(formData: FormData, key: string) {
+  const v = formData.get(key);
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+}
+
+function refresh() {
+  revalidatePath("/", "layout");
+}
+
+export async function createFunnel(formData: FormData) {
+  const { supabase } = await requireUser();
+  const name = text(formData, "name");
+  if (!name) return;
+  const { count } = await supabase.from("funnels").select("id", { count: "exact", head: true });
+  const { data: funnel, error } = await supabase
+    .from("funnels")
+    .insert({ name, segment: text(formData, "segment"), position: count ?? 0 })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  await supabase.from("stages").insert([
+    { funnel_id: funnel.id, name: "Novo lead", color: "#3b82f6", position: 0, kind: "open" },
+    { funnel_id: funnel.id, name: "Em atendimento", color: "#f59e0b", position: 1, kind: "open" },
+    { funnel_id: funnel.id, name: "Ganho", color: "#16a34a", position: 2, kind: "won" },
+    { funnel_id: funnel.id, name: "Perdido", color: "#64748b", position: 3, kind: "lost" },
+  ]);
+  refresh();
+  redirect(`/configuracoes/funis/${funnel.id}`);
+}
+
+export async function updateFunnel(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = text(formData, "id");
+  const name = text(formData, "name");
+  if (!id || !name) return;
+  await supabase
+    .from("funnels")
+    .update({
+      name,
+      segment: text(formData, "segment"),
+      description: text(formData, "description"),
+    })
+    .eq("id", id);
+  refresh();
+}
+
+export async function setFunnelArchived(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = text(formData, "id");
+  if (!id) return;
+  await supabase
+    .from("funnels")
+    .update({ archived: formData.get("archived") === "true" })
+    .eq("id", id);
+  refresh();
+}
+
+export async function createStage(formData: FormData) {
+  const { supabase } = await requireUser();
+  const funnelId = text(formData, "funnel_id");
+  const name = text(formData, "name");
+  if (!funnelId || !name) return;
+  const { data: stages } = await supabase
+    .from("stages")
+    .select("id, position, kind")
+    .eq("funnel_id", funnelId)
+    .order("position");
+  // Novas etapas entram antes das etapas finais (ganho/perdido).
+  const firstClosed = stages?.find((s) => s.kind !== "open");
+  const position = firstClosed ? firstClosed.position : (stages?.length ?? 0);
+  if (firstClosed && stages) {
+    for (const s of stages.filter((s) => s.position >= position)) {
+      await supabase.from("stages").update({ position: s.position + 1 }).eq("id", s.id);
+    }
+  }
+  await supabase.from("stages").insert({
+    funnel_id: funnelId,
+    name,
+    color: text(formData, "color") ?? "#64748b",
+    position,
+    kind: "open",
+  });
+  refresh();
+}
+
+export async function updateStage(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = text(formData, "id");
+  const name = text(formData, "name");
+  if (!id || !name) return;
+  const kind = (text(formData, "kind") ?? "open") as StageKind;
+  await supabase
+    .from("stages")
+    .update({ name, color: text(formData, "color") ?? "#64748b", kind })
+    .eq("id", id);
+  refresh();
+}
+
+export async function moveStage(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = text(formData, "id");
+  const direction = text(formData, "direction");
+  if (!id) return;
+  const { data: stage } = await supabase.from("stages").select("funnel_id").eq("id", id).single();
+  if (!stage) return;
+  const { data: stages } = await supabase
+    .from("stages")
+    .select("id")
+    .eq("funnel_id", stage.funnel_id)
+    .order("position");
+  if (!stages) return;
+  const ids = stages.map((s) => s.id);
+  const i = ids.indexOf(id);
+  const j = direction === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  await Promise.all(
+    ids.map((sid, position) => supabase.from("stages").update({ position }).eq("id", sid)),
+  );
+  refresh();
+}
+
+export async function deleteStage(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = text(formData, "id");
+  if (!id) return;
+  const { count } = await supabase
+    .from("leads")
+    .select("id", { count: "exact", head: true })
+    .eq("stage_id", id);
+  if ((count ?? 0) > 0) {
+    throw new Error("Mova os leads desta etapa antes de excluí-la.");
+  }
+  await supabase.from("stages").delete().eq("id", id);
+  refresh();
+}
