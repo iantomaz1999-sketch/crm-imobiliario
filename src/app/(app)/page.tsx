@@ -1,7 +1,26 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
 import { brl } from "@/lib/format";
-import { ACTIVITY_LABELS, type Activity, type Funnel, type Lead, type Stage } from "@/lib/types";
+import ConfirmButton from "@/components/confirm-button";
+import { markConfirmationsSeen } from "@/app/actions/confirmation";
+import { confirmationWhatsapp } from "@/lib/confirmation-message";
+import {
+  ACTIVITY_LABELS,
+  CONFIRM_EVERY_DAYS,
+  CONFIRMATION_LABELS,
+  type Activity,
+  type Funnel,
+  type Lead,
+  type Property,
+  type PropertyConfirmation,
+  type Stage,
+} from "@/lib/types";
+
+type ConfirmRow = PropertyConfirmation & { properties: { id: string; code: string; title: string } | null };
+type ToConfirm = Pick<
+  Property,
+  "id" | "code" | "title" | "owner_name" | "owner_phone" | "confirm_token" | "confirmed_at" | "confirm_requested_at"
+>;
 
 type TaskRow = Activity & { leads: { id: string; name: string } | null };
 
@@ -20,8 +39,17 @@ function startOfTomorrowSP() {
 export default async function Dashboard() {
   const { supabase } = await requireUser();
   const tomorrow = startOfTomorrowSP();
-  const [{ data: funnels }, { data: stages }, { data: leads }, { data: tasks }, { count: activeProps }, { count: draftProps }] =
-    await Promise.all([
+  const cutoff = new Date(tomorrow.getTime() - (CONFIRM_EVERY_DAYS + 1) * 86_400_000).toISOString();
+  const [
+    { data: funnels },
+    { data: stages },
+    { data: leads },
+    { data: tasks },
+    { count: activeProps },
+    { count: draftProps },
+    { data: answers },
+    { data: toConfirmRaw },
+  ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
       supabase.from("leads").select("id, name, funnel_id, stage_id, updated_at, created_at, budget, phone").returns<Lead[]>(),
@@ -36,7 +64,23 @@ export default async function Dashboard() {
         .returns<TaskRow[]>(),
       supabase.from("properties").select("id", { count: "exact", head: true }).eq("status", "ativo"),
       supabase.from("properties").select("id", { count: "exact", head: true }).eq("status", "rascunho"),
+      supabase
+        .from("property_confirmations")
+        .select("*, properties(id, code, title)")
+        .eq("seen", false)
+        .order("created_at", { ascending: false })
+        .limit(20)
+        .returns<ConfirmRow[]>(),
+      supabase
+        .from("properties")
+        .select("id, code, title, owner_name, owner_phone, confirm_token, confirmed_at, confirm_requested_at")
+        .in("status", ["ativo", "reservado"])
+        .or(`confirmed_at.is.null,confirmed_at.lt.${cutoff}`)
+        .order("confirmed_at", { ascending: true, nullsFirst: true })
+        .limit(30)
+        .returns<ToConfirm[]>(),
     ]);
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
   const now = tomorrow.getTime() - 86_400_000; // início de hoje, estável por requisição
   const stageById = new Map((stages ?? []).map((s) => [s.id, s]));
@@ -51,6 +95,12 @@ export default async function Dashboard() {
     const s = stageById.get(l.stage_id);
     return s?.kind === "won" && daysAgo(l.updated_at, now) < 30;
   }).length;
+
+  // Esconde quem já recebeu pedido nos últimos 3 dias (aguardando resposta)
+  const toConfirm = (toConfirmRaw ?? []).filter(
+    (p) => !p.confirm_requested_at || daysAgo(p.confirm_requested_at, now) >= 3,
+  );
+  const waiting = (toConfirmRaw ?? []).length - toConfirm.length;
 
   const stats = [
     { label: "Leads em andamento", value: open.length, href: null },
@@ -84,6 +134,37 @@ export default async function Dashboard() {
           );
         })}
       </div>
+
+      {answers && answers.length > 0 && (
+        <section className="card border-l-4 border-accent-500 p-4">
+          <div className="mb-3 flex items-center">
+            <h2 className="font-semibold text-brand-900">Respostas novas dos proprietários</h2>
+            <form action={markConfirmationsSeen} className="ml-auto">
+              {answers.map((a) => (
+                <input key={a.id} type="hidden" name="id" value={a.id} />
+              ))}
+              <button className="text-sm text-brand-600 hover:underline">Marcar como vistas</button>
+            </form>
+          </div>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {answers.map((a) => (
+              <li key={a.id} className="py-2">
+                {a.properties && (
+                  <Link href={`/imoveis/${a.properties.id}`} className="font-medium hover:underline">
+                    {a.properties.code} · {a.properties.title}
+                  </Link>
+                )}
+                <p className={a.answer === "disponivel" ? "text-green-700" : "text-amber-800"}>
+                  {CONFIRMATION_LABELS[a.answer]}
+                  {a.new_sale_price != null && ` · nova venda ${brl(a.new_sale_price)}`}
+                  {a.new_rent_price != null && ` · novo aluguel ${brl(a.new_rent_price)}`}
+                </p>
+                {a.note && <p className="text-slate-600">“{a.note}”</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card p-4">
@@ -142,6 +223,52 @@ export default async function Dashboard() {
           )}
         </section>
       </div>
+
+      <section className="card p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold text-brand-900">Imóveis para confirmar com o proprietário</h2>
+          <span className="text-xs text-slate-500">
+            sem confirmação há {CONFIRM_EVERY_DAYS}+ dias{waiting > 0 && ` · ${waiting} aguardando resposta`}
+          </span>
+        </div>
+        {toConfirm.length ? (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {toConfirm.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/imoveis/${p.id}`} className="font-medium hover:underline">
+                    {p.code} · {p.title}
+                  </Link>
+                  <p className="text-xs text-slate-500">
+                    {p.owner_name ?? "Proprietário sem nome"} ·{" "}
+                    {p.confirmed_at ? `confirmado há ${daysAgo(p.confirmed_at, now)} dias` : "nunca confirmado"}
+                  </p>
+                </div>
+                <ConfirmButton
+                  propertyId={p.id}
+                  className="btn-ghost px-2 py-1 text-xs"
+                  label="Enviar no WhatsApp"
+                  href={
+                    p.owner_phone
+                      ? confirmationWhatsapp({
+                          ownerPhone: p.owner_phone,
+                          ownerName: p.owner_name,
+                          title: p.title,
+                          code: p.code,
+                          token: p.confirm_token,
+                          siteUrl,
+                          firstTime: !p.confirmed_at,
+                        })
+                      : null
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-slate-500">Todos os imóveis ativos estão confirmados.</p>
+        )}
+      </section>
 
       <section className="card p-4">
         <h2 className="mb-4 font-semibold text-brand-900">Seus funis</h2>

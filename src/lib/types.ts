@@ -126,9 +126,36 @@ export type Property = {
   owner_notes: string | null;
   loft_id: string | null;
   publish_meta: boolean;
+  confirm_token: string;
+  confirmed_at: string | null;
+  confirm_requested_at: string | null;
   created_at: string;
   updated_at: string;
 };
+
+export type ConfirmationAnswer = "disponivel" | "vendido" | "alugado" | "indisponivel" | "corrigir";
+
+export type PropertyConfirmation = {
+  id: string;
+  property_id: string;
+  answer: ConfirmationAnswer;
+  new_sale_price: number | null;
+  new_rent_price: number | null;
+  note: string | null;
+  created_at: string;
+  seen: boolean;
+};
+
+export const CONFIRMATION_LABELS: Record<ConfirmationAnswer, string> = {
+  disponivel: "Confirmou: disponível e dados corretos",
+  vendido: "Informou: já foi vendido",
+  alugado: "Informou: já foi alugado",
+  indisponivel: "Informou: não está mais disponível",
+  corrigir: "Pediu correção",
+};
+
+/** Dias sem confirmação do proprietário para o imóvel entrar no alerta. */
+export const CONFIRM_EVERY_DAYS = 30;
 
 export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
   rascunho: "Rascunho",

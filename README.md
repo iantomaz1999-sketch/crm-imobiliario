@@ -12,6 +12,7 @@ Próxima etapa do plano: integração com a Loft CRM.
    - Crie uma conta em [supabase.com](https://supabase.com) e um projeto novo (região São Paulo).
    - No menu **SQL Editor**, cole o conteúdo de `supabase/migrations/0001_crm_base.sql` e clique em **Run**. Isso cria as tabelas, a segurança e os 3 funis iniciais.
    - Depois, numa nova consulta, cole `supabase/migrations/0002_imoveis.sql` e clique em **Run**. Isso cria o cadastro de imóveis e a pasta de fotos.
+   - Por último, rode `supabase/migrations/0003_confirmacao_proprietario.sql` (confirmação dos imóveis pelo proprietário).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
@@ -43,6 +44,7 @@ Próxima etapa do plano: integração com a Loft CRM.
 - **Página pública do imóvel** (`/imovel/...`): galeria, ficha, mapa e botão de WhatsApp, com prévia bonita ao compartilhar no WhatsApp e no Facebook. Só aparece quando o imóvel está *Ativo* ou *Reservado*, e o número da casa só aparece se você marcar.
 - **Catálogo da Meta:** o link `/feed/meta.xml` lista os imóveis ativos no formato de catálogo de imóveis da Meta, para anúncios no Facebook e no Instagram. Passo a passo em *Integrações*.
 - **Kit Marketplace:** em cada imóvel, o botão *Publicar no Marketplace* junta fotos para baixar, título, preço e descrição prontos para colar.
+- **Confirmação pelo proprietário:** cada imóvel tem um link secreto (`/confirmar/...`). O CRM abre o seu WhatsApp com a mensagem pronta; o proprietário toca em "tudo certo", "preciso corrigir" (com novo preço) ou "não está mais disponível". A resposta atualiza o imóvel na hora (vendido/alugado sai do portal e do feed) e aparece no painel. O painel lista os imóveis ativos sem confirmação há 30 dias ou mais.
 - **Lead ligado ao imóvel:** na ficha do lead você escolhe o imóvel de interesse, e o imóvel mostra quem está interessado.
 
 ## Desenvolvimento local

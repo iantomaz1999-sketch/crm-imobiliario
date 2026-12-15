@@ -2,22 +2,37 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteProperty } from "@/app/actions/properties";
-import type { Lead, Property } from "@/lib/types";
+import type { Lead, Property, PropertyConfirmation } from "@/lib/types";
+import ConfirmBox from "./confirm-box";
 import PropertyForm from "../property-form";
 import ShareBox from "./share-box";
+
+function nowMs() {
+  return Date.now();
+}
 
 export default async function EditPropertyPage({ params, searchParams }: PageProps<"/imoveis/[id]">) {
   const { id } = await params;
   const { salvo } = await searchParams;
   const { supabase } = await requireUser();
-  const [{ data: property }, { data: leads }] = await Promise.all([
+  const [{ data: property }, { data: leads }, { data: history }] = await Promise.all([
     supabase.from("properties").select("*").eq("id", id).maybeSingle<Property>(),
     supabase
       .from("leads")
       .select("id, name, phone")
       .eq("property_id", id)
       .returns<Pick<Lead, "id" | "name" | "phone">[]>(),
+    supabase
+      .from("property_confirmations")
+      .select("*")
+      .eq("property_id", id)
+      .order("created_at", { ascending: false })
+      .limit(5)
+      .returns<PropertyConfirmation[]>(),
   ]);
+  if (history?.some((h) => !h.seen)) {
+    await supabase.from("property_confirmations").update({ seen: true }).eq("property_id", id).eq("seen", false);
+  }
   if (!property) notFound();
 
   return (
@@ -29,6 +44,12 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
         </h1>
         {salvo && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Imóvel salvo.</p>}
         <ShareBox property={property} />
+        <ConfirmBox
+          property={property}
+          history={history ?? []}
+          siteUrl={process.env.NEXT_PUBLIC_SITE_URL ?? ""}
+          now={nowMs()}
+        />
         <div className="flex flex-wrap gap-2">
           <Link href={`/imoveis/${property.id}/marketplace`} className="btn-ghost">
             Publicar no Marketplace
