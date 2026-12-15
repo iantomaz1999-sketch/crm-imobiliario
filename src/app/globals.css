@@ -1,18 +1,51 @@
 @import "tailwindcss";
 
+/*
+ * Identidade visual
+ * Troque só os valores abaixo para mudar as cores do CRM e do portal inteiros.
+ *   brand  = cor principal (cabeçalhos, botões, destaques)
+ *   accent = cor de apoio (preços, selos, detalhes)
+ */
+@theme {
+  --color-brand-50: #eef3fa;
+  --color-brand-100: #d6e2f2;
+  --color-brand-200: #aec4e4;
+  --color-brand-300: #7d9fd0;
+  --color-brand-400: #4f78b8;
+  --color-brand-500: #325c9c;
+  --color-brand-600: #24487f;
+  --color-brand-700: #1c3966;
+  --color-brand-800: #152b4d;
+  --color-brand-900: #0e1d35;
+
+  --color-accent-50: #fbf6ea;
+  --color-accent-100: #f5e9c8;
+  --color-accent-300: #e2c477;
+  --color-accent-500: #c9a24a;
+  --color-accent-600: #a9842f;
+  --color-accent-700: #856624;
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-display-serif);
 }
 
 .input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900;
+  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20;
 }
 .btn {
-  @apply inline-flex items-center justify-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-1 rounded-lg bg-brand-700 px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-50;
+}
+.btn-accent {
+  @apply inline-flex items-center justify-center gap-1 rounded-lg bg-accent-500 px-3 py-2 text-sm font-semibold text-brand-900 shadow-sm transition hover:bg-accent-600 disabled:opacity-50;
 }
 .btn-ghost {
-  @apply inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100;
+  @apply inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-300 hover:bg-brand-50;
 }
 .label {
   @apply mb-1 block text-xs font-medium text-slate-600;
+}
+.card {
+  @apply rounded-xl bg-white shadow-sm ring-1 ring-slate-200;
 }
