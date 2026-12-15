@@ -29,6 +29,11 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
         </h1>
         {salvo && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Imóvel salvo.</p>}
         <ShareBox property={property} />
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/imoveis/${property.id}/marketplace`} className="btn-ghost">
+            Publicar no Marketplace
+          </Link>
+        </div>
         {leads && leads.length > 0 && (
           <div className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
             <h2 className="mb-2 font-semibold">Leads interessados ({leads.length})</h2>

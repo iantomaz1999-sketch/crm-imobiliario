@@ -42,6 +42,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             >
               Configurar funis
             </Link>
+            <Link
+              href="/configuracoes/integracoes"
+              className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+            >
+              Integrações
+            </Link>
           </nav>
           <form action={signOut} className="ml-auto shrink-0">
             <button className="text-slate-500 hover:text-slate-900">Sair</button>

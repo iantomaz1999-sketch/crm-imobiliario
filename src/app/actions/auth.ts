@@ -20,7 +20,10 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
-    options: { data: { full_name: String(formData.get("full_name") ?? "") } },
+    options: {
+      data: { full_name: String(formData.get("full_name") ?? "") },
+      emailRedirectTo: `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "")}/auth/callback`,
+    },
   });
   if (error) return { error: error.message };
   if (!data.session) {
