@@ -75,9 +75,6 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
           <Link href={`/imoveis/${property.id}/ficha`} className="btn-ghost">
             Ficha para imprimir
           </Link>
-          <Link href={`/imoveis/${property.id}/anuncio-ia`} className="btn-accent">
-            ✨ Anúncio com IA
-          </Link>
         </div>
         {property.status === "ativo" && (
           <div className="rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
