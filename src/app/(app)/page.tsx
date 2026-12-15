@@ -30,6 +30,7 @@ type ToConfirm = Pick<
 >;
 
 type TaskRow = Activity & { leads: { id: string; name: string } | null };
+type UnreadRow = { id: string; body: string | null; created_at: string; leads: { id: string; name: string } | null };
 type VisitRow = Visit & { leads: { id: string; name: string } | null; properties: { id: string; code: string } | null };
 
 /** Primeiro dia do mês de "hoje" (horário de Brasília), no formato AAAA-MM-01. */
@@ -68,6 +69,7 @@ export default async function Dashboard() {
     { data: todayVisits },
     { data: deals },
     { data: goal },
+    { data: unread },
   ] = await Promise.all([
       supabase.from("funnels").select("*").eq("archived", false).order("position").returns<Funnel[]>(),
       supabase.from("stages").select("*").order("position").returns<Stage[]>(),
@@ -120,7 +122,22 @@ export default async function Dashboard() {
         .returns<VisitRow[]>(),
       supabase.from("deals").select("*").neq("status", "cancelado").returns<Deal[]>(),
       supabase.from("goals").select("*").eq("month", monthStart(tomorrow)).maybeSingle<Goal>(),
+      supabase
+        .from("whatsapp_messages")
+        .select("id, body, created_at, leads(id, name)")
+        .eq("direction", "in")
+        .eq("read", false)
+        .order("created_at", { ascending: false })
+        .limit(50)
+        .returns<UnreadRow[]>(),
     ]);
+  const unreadByLead = new Map<string, { lead: { id: string; name: string }; count: number; last: string; body: string | null }>();
+  for (const m of unread ?? []) {
+    if (!m.leads) continue;
+    const cur = unreadByLead.get(m.leads.id);
+    if (cur) cur.count++;
+    else unreadByLead.set(m.leads.id, { lead: m.leads, count: 1, last: m.created_at, body: m.body });
+  }
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
   const now = tomorrow.getTime() - 86_400_000; // início de hoje, estável por requisição
@@ -208,6 +225,23 @@ export default async function Dashboard() {
           </Link>
         </div>
       </section>
+
+      {unreadByLead.size > 0 && (
+        <section className="card border-l-4 border-[#25D366] p-4">
+          <h2 className="mb-2 font-semibold text-brand-900">Mensagens novas no WhatsApp</h2>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {[...unreadByLead.values()].map((u) => (
+              <li key={u.lead.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/leads/${u.lead.id}`} className="font-medium hover:underline">{u.lead.name}</Link>
+                  <p className="truncate text-xs text-slate-500">{u.body}</p>
+                </div>
+                <span className="rounded-full bg-[#25D366] px-2 py-0.5 text-xs font-semibold text-white">{u.count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {todayVisits && todayVisits.length > 0 && (
         <section className="card p-4">
