@@ -178,9 +178,8 @@ export default async function PublicPropertyPage({ params }: PageProps<"/imovel/
               </a>
             )}
             <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 font-display text-accent-300">
-                {brand.shortName.split(" ").map((w) => w[0]).slice(0, 2).join("")}
-              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={brand.icon} alt="" className="h-11 w-11 rounded-full bg-brand-900 p-1.5" />
               <div className="text-sm leading-tight">
                 <p className="font-semibold text-brand-900">{brand.shortName}</p>
                 <p className="text-slate-500">{brand.tagline} · {brand.creci}</p>

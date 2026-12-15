@@ -8,9 +8,9 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2">
           <Link href="/vitrine" aria-label="Início">
-            <Logo />
+            <Logo layout="full" className="h-14 w-auto sm:h-16" />
           </Link>
           <nav className="ml-auto hidden items-center gap-1 text-sm font-medium text-slate-700 sm:flex">
             <Link href="/vitrine?finalidade=venda" className="rounded-md px-3 py-2 hover:bg-brand-50 hover:text-brand-700">
@@ -33,8 +33,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       <footer className="bg-brand-900 text-sm text-brand-100">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:grid-cols-3">
           <div className="space-y-2">
-            <Logo variant="light" />
-            <p className="text-brand-200">{brand.creci}</p>
+            <Logo variant="light" layout="full" className="h-24 w-auto" />
           </div>
           <div className="space-y-1">
             <p className="font-semibold text-white">Imóveis</p>

@@ -30,8 +30,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 bg-brand-900 p-4 lg:flex">
-        <Link href="/" className="px-2 pt-1">
-          <Logo variant="light" />
+        <Link href="/" className="flex justify-center px-2 pt-1">
+          <Logo variant="light" layout="full" className="h-28 w-auto" />
         </Link>
         <AppNav part="side" funnels={funnels ?? []} items={ITEMS} />
         <div className="space-y-2 border-t border-brand-800 pt-4 text-sm">

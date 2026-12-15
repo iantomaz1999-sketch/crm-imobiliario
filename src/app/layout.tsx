@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Playfair_Display } from "next/font/google";
+import { Geist, Montserrat } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -7,8 +7,9 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const display = Playfair_Display({
-  variable: "--font-display-serif",
+const display = Montserrat({
+  weight: ["500", "600", "700"],
+  variable: "--font-display-family",
   subsets: ["latin"],
 });
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#152b4d",
+  themeColor: "#0b0a09",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
