@@ -29,6 +29,7 @@ Próxima etapa do plano: integração com a Loft CRM.
      - `NEXT_PUBLIC_NOME_IMOBILIARIA` = o nome que aparece na página pública dos imóveis
      - `NEXT_PUBLIC_WHATSAPP_CONTATO` = o WhatsApp que recebe os interessados, com DDD (ex.: 17999999999)
      - `NEXT_PUBLIC_SITE_URL` = o endereço do site (ex.: https://crm-imobiliario-kappa.vercel.app)
+     - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` = opcional, para a busca de endereço do Google Maps (veja abaixo)
    - Clique em **Deploy**.
 
 3. **Primeiro acesso**
@@ -62,6 +63,21 @@ cp .env.example .env.local   # preencha com os dados do Supabase
 npm install
 npm run dev
 ```
+
+## Endereço automático no cadastro do imóvel
+
+No cadastro, a seção **Localização** tem uma busca de endereço: digite rua e número, escolha a sugestão e o CRM preenche rua, número, bairro, cidade, UF, CEP e coloca o pino no mapa. Arraste o pino (ou clique no mapa) para acertar o ponto exato, ou use "Estou no imóvel: usar minha localização" pelo celular. O CEP continua preenchendo o endereço sozinho (ViaCEP).
+
+**Sem chave nenhuma** tudo isso já funciona pelo OpenStreetMap, de graça. **Com a chave do Google**, as sugestões vêm do Google Maps, que acha mais endereços com número. Para ligar:
+
+1. Entre em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto (ex.: "CRM Imobiliário") e ative o faturamento. O Google dá um crédito mensal gratuito; o uso de uma imobiliária costuma ficar dentro dele.
+2. Em **APIs e serviços > Biblioteca**, ative **Maps JavaScript API** e **Places API (New)**.
+3. Em **APIs e serviços > Credenciais > Criar credenciais > Chave de API**. Edite a chave:
+   - **Restrições de aplicativo**: "Sites", adicionando `https://crm-imobiliario-kappa.vercel.app/*` (e `http://localhost:3000/*` para testes).
+   - **Restrições de API**: só Maps JavaScript API e Places API (New).
+4. Na Vercel: **Settings > Environment Variables**, crie `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` com a chave e faça um **Redeploy**.
+
+Se a chave estiver errada ou sem as APIs ativas, a busca volta sozinha para o OpenStreetMap.
 
 ## ZAP Imóveis, Viva Real e OLX
 
