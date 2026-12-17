@@ -19,6 +19,7 @@ Próxima etapa do plano: integração com a Loft CRM.
    - Depois, rode `supabase/migrations/0007_pos_venda_confirmacao.sql` (aniversários do pós-venda e confirmação de presença nas visitas).
    - Depois, rode `supabase/migrations/0008_proprietarios.sql` (cadastro de proprietários e vínculo do imóvel com o proprietário; os proprietários já digitados nos imóveis viram cadastros automaticamente).
    - Depois, rode `supabase/migrations/0009_avaliacoes.sql` (avaliações PTAM e laudos, amostra de referenciais, pesquisa de mercado e dados do avaliador).
+   - Depois, rode `supabase/migrations/0010_leads_meta.sql` (leads dos anúncios de cadastro do Facebook e do Instagram).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
@@ -94,3 +95,10 @@ Cada portal lê um padrão de XML, e o CRM gera um link para cada um, sempre com
 | `/feed/chavesnamao.xml` | Próprio do Chaves na Mão (raiz `<Document>`) | Chaves na Mão |
 
 O passo a passo de cada portal está em *Configurações > Integrações > Outros portais*. Se o Chaves na Mão passar um código de cliente, cadastre-o na variável `CHAVESNAMAO_CODIGO_CLIENTE`.
+## Leads do Facebook e do Instagram (Lead Ads)
+
+Quem preenche o formulário de um anúncio de cadastro no Facebook ou no Instagram entra sozinho no funil escolhido para aquele formulário, com a origem "Facebook (anúncio)" ou "Instagram (anúncio)" (ou um nome seu) e todas as respostas no histórico. O mesmo lead nunca entra duas vezes, e um telefone que já tem lead em aberto no funil ganha só uma nota.
+
+1. Rode `supabase/migrations/0010_leads_meta.sql` no SQL Editor do Supabase.
+2. Siga o passo a passo em *Integrações > Leads do Facebook e do Instagram* (`/configuracoes/leads-redes`): webhook do objeto Page com o campo `leadgen` apontando para `/api/leads/meta`, token sem validade de um usuário do sistema e as variáveis `META_PAGE_ID` e `META_ACCESS_TOKEN` na Vercel.
+3. Na mesma tela, ligue a página ao CRM, busque os formulários e escolha o funil e a etapa de cada um. O botão *Buscar agora* traz leads dos últimos 90 dias que ficaram para trás.
