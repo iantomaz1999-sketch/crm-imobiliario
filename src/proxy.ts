@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/vitrine", "/imovel/", "/feed/", "/confirmar/", "/api/leads/", "/api/whatsapp", "/privacidade"];
+const PUBLIC_PATHS = ["/login", "/auth", "/vitrine", "/imovel/", "/feed/", "/confirmar/", "/api/leads/", "/api/whatsapp", "/privacidade", "/manifest.webmanifest", "/sw.js", "/offline.html", "/icons/"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -43,6 +43,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Tudo, exceto arquivos estáticos, imagens e o feed público de imóveis.
-    "/((?!_next/static|_next/image|favicon.ico|feed|imovel/|vitrine|confirmar/|api/leads/|api/whatsapp|privacidade|.*\\.(?:svg|png|jpg|jpeg|gif|webp|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|feed|imovel/|vitrine|confirmar/|api/leads/|api/whatsapp|privacidade|manifest\\.webmanifest|sw\\.js|offline\\.html|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|xml)$).*)",
   ],
 };

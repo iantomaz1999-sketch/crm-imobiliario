@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Logo from "@/components/logo";
 import AppNav from "@/components/app-nav";
+import { InstallButton } from "@/components/pwa";
 import { requireUser } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions/auth";
 import type { Funnel } from "@/lib/types";
@@ -12,6 +13,8 @@ const ITEMS = [
   { href: "/imoveis", label: "Imóveis", icon: "⌂" },
   { href: "/agenda", label: "Agenda de visitas", icon: "◷" },
   { href: "/negocios", label: "Negócios e metas", icon: "$" },
+  { href: "/avaliacoes", label: "Avaliações (PTAM)", icon: "⚖" },
+  { href: "/mercado", label: "Pesquisa de mercado", icon: "▥" },
   { href: "/tarefas", label: "Tarefas", icon: "✓" },
   { href: "/captacao", label: "Captação e exclusividade", icon: "⚑" },
   { href: "/relatorios", label: "Origem dos leads", icon: "▤" },
@@ -41,6 +44,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </Link>
         <AppNav part="side" funnels={funnels ?? []} items={ITEMS} />
         <div className="space-y-2 border-t border-brand-800 pt-4 text-sm">
+          <InstallButton />
           <Link href="/vitrine" target="_blank" className="block rounded-lg px-3 py-2 text-brand-100 hover:bg-white/5">
             ↗ Ver meu portal
           </Link>
@@ -54,7 +58,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-3 print:hidden border-b border-brand-800 bg-brand-900 px-4 py-2 lg:hidden">
+        <header className="sticky top-0 z-20 flex items-center gap-3 print:hidden border-b border-brand-800 bg-brand-900 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:hidden">
           <Link href="/">
             <Logo variant="light" compact />
           </Link>
@@ -65,7 +69,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <button className="text-xs text-brand-300">Sair</button>
           </form>
         </header>
-        <main className="flex flex-1 flex-col pb-20 lg:pb-0 print:pb-0">{children}</main>
+        <main className="flex flex-1 flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 print:pb-0">{children}</main>
         <div className="print:hidden">
           <AppNav part="bottom" funnels={funnels ?? []} />
         </div>

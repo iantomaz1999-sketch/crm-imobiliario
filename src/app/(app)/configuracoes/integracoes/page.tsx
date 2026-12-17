@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/supabase/server";
 import { brand } from "@/lib/brand";
 import { portalIssues } from "@/lib/portals";
+import { FEED_LABELS, FEED_PATHS, PORTAL_GUIDES } from "@/lib/portal-feeds";
 import { whatsappConfigured } from "@/lib/whatsapp";
 import { metaLeadsConfigured } from "@/lib/meta-leads";
 import Link from "next/link";
@@ -71,8 +72,52 @@ export default async function IntegrationsPage() {
             , vá em <strong>Integrações</strong> (ou peça ao seu consultor do Grupo OLX) e escolha integração por XML.
           </li>
           <li>Informe o link acima como a URL do seu feed. A atualização é automática.</li>
-          <li>Outros portais que aceitam o padrão VRSync (o padrão de mercado) usam o mesmo link.</li>
+          <li>Para Imovelweb, Chaves na Mão, 123i e outros, veja a seção Outros portais logo abaixo.</li>
         </ol>
+      </section>
+
+      <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold">Outros portais</h2>
+        <p className="text-slate-600">
+          Cada portal lê um padrão de XML, e o CRM gera um link para cada padrão. Os links trazem os mesmos imóveis do
+          envio para o ZAP ({ready} hoje): ativos, com &quot;Enviar para os portais&quot; marcado e ficha completa. Basta
+          cadastrar uma vez; o portal volta ao link sozinho para buscar novidades, e imóvel vendido ou inativado sai do
+          anúncio.
+        </p>
+        <ul className="space-y-3">
+          {PORTAL_GUIDES.map((g) => (
+            <li key={g.name} className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <h3 className="font-medium">
+                {g.site ? (
+                  <a className="text-blue-700 underline" href={g.site} target="_blank" rel="noreferrer">
+                    {g.name}
+                  </a>
+                ) : (
+                  g.name
+                )}
+              </h3>
+              <dl className="space-y-1">
+                <dt className="text-xs text-slate-500">Link{g.fallback ? " principal" : ""}: {FEED_LABELS[g.format]}</dt>
+                <dd className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">{`${base}${FEED_PATHS[g.format]}`}</dd>
+                {g.fallback && (
+                  <>
+                    <dt className="text-xs text-slate-500">Link alternativo: {FEED_LABELS[g.fallback]}</dt>
+                    <dd className="break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs">{`${base}${FEED_PATHS[g.fallback]}`}</dd>
+                  </>
+                )}
+              </dl>
+              <ol className="list-decimal space-y-1 pl-5 text-slate-700">
+                {g.steps.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+              {g.note && <p className="text-xs text-slate-500">{g.note}</p>}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-slate-500">
+          Mercado Livre Imóveis não lê link de feed: a publicação lá é pela API deles ou por um parceiro homologado.
+        </p>
       </section>
 
       <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">

@@ -24,13 +24,13 @@ export default function NewLeadForm({
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/30 sm:items-center">
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center">
       <form
         action={async (fd) => {
           await createLead(fd);
           setOpen(false);
         }}
-        className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl"
+        className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-5"
       >
         <h2 className="text-lg font-semibold">Novo lead</h2>
         <input type="hidden" name="funnel_id" value={funnelId} />

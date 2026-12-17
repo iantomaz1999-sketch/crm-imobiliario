@@ -4,7 +4,7 @@ import type { Property } from "@/lib/types";
 
 export type PublicProperty = Omit<
   Property,
-  "owner_name" | "owner_phone" | "owner_notes" | "loft_id" | "show_address" | "complement" | "created_at" | "confirm_token" | "confirmed_at" | "confirm_requested_at"
+  "owner_id" | "owner_name" | "owner_phone" | "owner_notes" | "loft_id" | "show_address" | "complement" | "created_at" | "confirm_token" | "confirmed_at" | "confirm_requested_at"
   | "registry_number"
   | "registry_office"
   | "iptu_number"

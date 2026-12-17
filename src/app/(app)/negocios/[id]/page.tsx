@@ -122,7 +122,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/neg
         </div>
       </section>
 
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white/95 px-4 py-3">
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white/95 px-4 py-3">
         <button name="next" value="proposta" className="btn-ghost">Salvar e gerar proposta</button>
         {deal.kind === "locacao" && (
           <button name="next" value="contrato" className="btn-ghost">Salvar e gerar contrato de locação</button>

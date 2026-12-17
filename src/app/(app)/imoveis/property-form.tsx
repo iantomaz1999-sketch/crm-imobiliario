@@ -10,6 +10,9 @@ import {
   type Photo,
   type Property,
 } from "@/lib/types";
+import type { OwnerSummary } from "@/app/actions/owners";
+import OwnerPicker, { type OwnerDraft } from "./owner-picker";
+import { AddressSearch, LocationMap, geocodeText, type FoundAddress } from "./address-locator";
 import { FEATURE_GROUPS, HAS_FLOOR, LAND_TYPES, RENT_GUARANTEES, USAGE_LABELS, VRSYNC_TYPES } from "@/lib/portals";
 
 function triValue(v: boolean | null | undefined) {
@@ -72,9 +75,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export type OwnerDefaults = { name: string | null; phone: string | null; email: string | null };
-
-export default function PropertyForm({ property, owner }: { property?: Property; owner?: OwnerDefaults }) {
+export default function PropertyForm({
+  property,
+  owner,
+  ownerDraft,
+}: {
+  property?: Property;
+  /** Proprietário já vinculado ao imóvel */
+  owner?: OwnerSummary | null;
+  /** Dados para já abrir o cadastro de um proprietário novo (ex.: vindo da captação) */
+  ownerDraft?: OwnerDraft | null;
+}) {
   const [state, action, pending] = useActionState(saveProperty, undefined);
   const [photos, setPhotos] = useState<Photo[]>(property?.photos ?? []);
   const [uploading, setUploading] = useState(0);
@@ -84,6 +95,9 @@ export default function PropertyForm({ property, owner }: { property?: Property;
   const [usage, setUsage] = useState<string>(property?.usage ?? "residencial");
   const isLand = LAND_TYPES.has(type);
   const [cepStatus, setCepStatus] = useState<string | null>(null);
+  const [lat, setLat] = useState(property?.latitude != null ? String(property.latitude) : "");
+  const [lng, setLng] = useState(property?.longitude != null ? String(property.longitude) : "");
+  const lastCep = useRef((property?.zip ?? "").replace(/\D/g, ""));
   const formRef = useRef<HTMLFormElement>(null);
   const folder = useRef(property?.id ?? crypto.randomUUID());
 
@@ -117,6 +131,10 @@ export default function PropertyForm({ property, owner }: { property?: Property;
     await createClient().storage.from("imoveis").remove([photo.path]);
   }
 
+  function makeCover(index: number) {
+    setPhotos((p) => (index <= 0 ? p : [p[index], ...p.filter((_, i) => i !== index)]));
+  }
+
   function movePhoto(index: number, delta: number) {
     setPhotos((p) => {
       const j = index + delta;
@@ -127,9 +145,35 @@ export default function PropertyForm({ property, owner }: { property?: Property;
     });
   }
 
+  function setCoords(la: number, lo: number) {
+    setLat(la.toFixed(7));
+    setLng(lo.toFixed(7));
+  }
+
+  /** Preenche os campos de endereço. Com overwrite=false só completa os que estão vazios. */
+  function fillAddress(a: FoundAddress, overwrite: boolean) {
+    const f = formRef.current;
+    if (!f) return;
+    const set = (name: string, v?: string) => {
+      const el = f.elements.namedItem(name) as HTMLInputElement | null;
+      if (el && v && (overwrite || !el.value)) el.value = v;
+    };
+    set("zip", a.zip);
+    set("street", a.street);
+    set("number", a.number);
+    set("neighborhood", a.neighborhood);
+    set("city", a.city);
+    set("state", a.state);
+    if (a.zip) lastCep.current = a.zip.replace(/\D/g, "");
+    if (a.lat != null && a.lng != null) setCoords(a.lat, a.lng);
+  }
+
   async function lookupCep(value: string) {
     const cep = value.replace(/\D/g, "");
     if (cep.length !== 8 || !formRef.current) return;
+    // Mesmo CEP de antes: não mexe no pino que a pessoa já acertou
+    const changed = cep !== lastCep.current;
+    lastCep.current = cep;
     setCepStatus("Buscando CEP...");
     try {
       const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
@@ -138,25 +182,19 @@ export default function PropertyForm({ property, owner }: { property?: Property;
         setCepStatus("CEP não encontrado.");
         return;
       }
-      const f = formRef.current;
-      const set = (name: string, v: string) => {
-        const el = f.elements.namedItem(name) as HTMLInputElement | null;
-        if (el && !el.value) el.value = v ?? "";
-      };
-      set("street", data.logradouro);
-      set("neighborhood", data.bairro);
-      set("city", data.localidade);
-      set("state", data.uf);
+      fillAddress(
+        { street: data.logradouro, neighborhood: data.bairro, city: data.localidade, state: data.uf },
+        changed,
+      );
       setCepStatus(null);
-      // Coordenadas aproximadas para o mapa (OpenStreetMap)
-      const q = [data.logradouro, data.bairro, data.localidade, data.uf, "Brasil"].filter(Boolean).join(", ");
-      const geo = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-      ).then((r) => r.json());
-      if (geo?.[0]) {
-        set("latitude", geo[0].lat);
-        set("longitude", geo[0].lon);
-      }
+      if (!changed && lat && lng) return;
+      // Coordenadas da rua para o pino (OpenStreetMap); a pessoa ajusta no mapa
+      const num = (formRef.current.elements.namedItem("number") as HTMLInputElement | null)?.value;
+      const street = [data.logradouro, num].filter(Boolean).join(", ");
+      let geo = await geocodeText([street, data.localidade, data.uf].filter(Boolean).join(", "));
+      if (!geo[0]) geo = await geocodeText([data.logradouro, data.bairro, data.localidade, data.uf].filter(Boolean).join(", "));
+      if (geo[0]) setCoords(Number(geo[0].lat), Number(geo[0].lon));
+      else setCepStatus("Endereço preenchido. Marque o ponto do imóvel no mapa.");
     } catch {
       setCepStatus("Não foi possível buscar o CEP agora.");
     }
@@ -168,6 +206,70 @@ export default function PropertyForm({ property, owner }: { property?: Property;
     <form ref={formRef} action={action} className="mx-auto w-full max-w-4xl space-y-4 p-4">
       {p && <input type="hidden" name="id" value={p.id} />}
       <input type="hidden" name="photos" value={JSON.stringify(photos)} />
+
+      <Section title={`1. Fotos (${photos.length})`}>
+        <p className="text-xs text-slate-500">
+          Comece pelas fotos: elas já vão subindo enquanto você preenche o resto. Toque em “Usar como capa” na foto que deve abrir o anúncio. Envie pelo menos 5 fotos na
+          horizontal para os anúncios ficarem bons no Facebook e nos portais. Dá para escolher várias de uma vez, da galeria ou da câmera.
+        </p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {photos.map((photo, i) => (
+            <div key={photo.path} className="group relative overflow-hidden rounded-lg ring-1 ring-slate-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.url} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+              {i === 0 ? (
+                <span className="absolute left-1 top-1 rounded bg-emerald-600 px-1.5 py-0.5 text-xs font-medium text-white">
+                  ★ Capa
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="absolute left-1 top-1 rounded bg-white/90 px-1.5 py-0.5 text-xs font-medium text-slate-800 shadow hover:bg-white"
+                  onClick={() => makeCover(i)}
+                >
+                  ☆ Usar como capa
+                </button>
+              )}
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 p-1">
+                <div className="flex gap-1">
+                  <button type="button" className="rounded bg-white/90 px-2 text-xs" onClick={() => movePhoto(i, -1)} aria-label="Mover para trás">
+                    ←
+                  </button>
+                  <button type="button" className="rounded bg-white/90 px-2 text-xs" onClick={() => movePhoto(i, 1)} aria-label="Mover para frente">
+                    →
+                  </button>
+                </div>
+                <button type="button" className="rounded bg-white/90 px-2 text-xs text-red-600" onClick={() => removePhoto(i)}>
+                  Remover
+                </button>
+              </div>
+            </div>
+          ))}
+          <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-sm text-slate-500 hover:bg-slate-50">
+            <span className="text-2xl">+</span>
+            {uploading > 0 ? `Enviando ${uploading}...` : "Adicionar fotos"}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                handleFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
+        {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Vídeo (link do YouTube, opcional)">
+            <input className="input" name="video_url" defaultValue={p?.video_url ?? ""} />
+          </Field>
+          <Field label="Tour virtual 360° (link https, opcional)">
+            <input className="input" name="virtual_tour_url" defaultValue={p?.virtual_tour_url ?? ""} />
+          </Field>
+        </div>
+      </Section>
 
       <Section title="Anúncio">
         <div className="grid gap-3 sm:grid-cols-4">
@@ -357,6 +459,7 @@ export default function PropertyForm({ property, owner }: { property?: Property;
       </Section>
 
       <Section title="Localização">
+        <AddressSearch onSelect={(a) => fillAddress(a, true)} />
         <div className="grid gap-3 sm:grid-cols-6">
           <Field label="CEP" className="sm:col-span-2">
             <input
@@ -387,86 +490,26 @@ export default function PropertyForm({ property, owner }: { property?: Property;
             <input className="input" name="state" maxLength={2} defaultValue={p?.state ?? ""} />
           </Field>
           <Field label="Latitude" className="sm:col-span-3">
-            <input className="input" name="latitude" defaultValue={p?.latitude ?? ""} />
+            <input className="input" name="latitude" inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} />
           </Field>
           <Field label="Longitude" className="sm:col-span-3">
-            <input className="input" name="longitude" defaultValue={p?.longitude ?? ""} />
+            <input className="input" name="longitude" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} />
           </Field>
         </div>
+        <LocationMap
+          lat={lat !== "" && Number.isFinite(Number(lat)) ? Number(lat) : null}
+          lng={lng !== "" && Number.isFinite(Number(lng)) ? Number(lng) : null}
+          onMove={setCoords}
+        />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="show_address" defaultChecked={p?.show_address ?? false} />
           Mostrar rua e número na página pública (se desmarcado, mostra só bairro e cidade)
         </label>
       </Section>
 
-      <Section title={`Fotos (${photos.length})`}>
-        <p className="text-xs text-slate-500">
-          A primeira foto é a capa. Envie pelo menos 5 fotos na horizontal para os anúncios ficarem bons no Facebook e nos portais.
-        </p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {photos.map((photo, i) => (
-            <div key={photo.path} className="group relative overflow-hidden rounded-lg ring-1 ring-slate-200">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.url} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
-              {i === 0 && (
-                <span className="absolute left-1 top-1 rounded bg-slate-900/80 px-1.5 py-0.5 text-xs text-white">
-                  Capa
-                </span>
-              )}
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 p-1">
-                <div className="flex gap-1">
-                  <button type="button" className="rounded bg-white/90 px-2 text-xs" onClick={() => movePhoto(i, -1)} aria-label="Mover para trás">
-                    ←
-                  </button>
-                  <button type="button" className="rounded bg-white/90 px-2 text-xs" onClick={() => movePhoto(i, 1)} aria-label="Mover para frente">
-                    →
-                  </button>
-                </div>
-                <button type="button" className="rounded bg-white/90 px-2 text-xs text-red-600" onClick={() => removePhoto(i)}>
-                  Remover
-                </button>
-              </div>
-            </div>
-          ))}
-          <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-sm text-slate-500 hover:bg-slate-50">
-            <span className="text-2xl">+</span>
-            {uploading > 0 ? `Enviando ${uploading}...` : "Adicionar fotos"}
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                handleFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        </div>
-        {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Vídeo (link do YouTube, opcional)">
-            <input className="input" name="video_url" defaultValue={p?.video_url ?? ""} />
-          </Field>
-          <Field label="Tour virtual 360° (link https, opcional)">
-            <input className="input" name="virtual_tour_url" defaultValue={p?.virtual_tour_url ?? ""} />
-          </Field>
-        </div>
-      </Section>
-
       <Section title="Proprietário (só a equipe vê)">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Nome">
-            <input className="input" name="owner_name" defaultValue={p?.owner_name ?? owner?.name ?? ""} />
-          </Field>
-          <Field label="WhatsApp">
-            <input className="input" name="owner_phone" inputMode="tel" defaultValue={p?.owner_phone ?? owner?.phone ?? ""} />
-          </Field>
-          <Field label="E-mail">
-            <input className="input" name="owner_email" type="email" defaultValue={p?.owner_email ?? owner?.email ?? ""} />
-          </Field>
-        </div>
-        <Field label="Observações internas">
+        <OwnerPicker initial={owner} draft={ownerDraft} />
+        <Field label="Observações internas sobre este imóvel">
           <textarea className="input" name="owner_notes" rows={2} defaultValue={p?.owner_notes ?? ""} />
         </Field>
       </Section>
@@ -509,7 +552,7 @@ export default function PropertyForm({ property, owner }: { property?: Property;
         </label>
       </Section>
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3">
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0 -mx-4 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3">
         {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
         <button className="btn ml-auto" disabled={pending || uploading > 0}>
           {pending ? "Salvando..." : "Salvar imóvel"}
