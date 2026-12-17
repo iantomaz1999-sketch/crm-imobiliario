@@ -17,6 +17,7 @@ Próxima etapa do plano: integração com a Loft CRM.
    - Depois rode `supabase/migrations/0005_vendas_visitas_negocios.sql` (match, visitas, mensagens, captação de leads, negócios e metas).
    - Depois, rode `supabase/migrations/0006_whatsapp.sql` (conversas do WhatsApp pela API oficial).
    - Depois, rode `supabase/migrations/0007_pos_venda_confirmacao.sql` (aniversários do pós-venda e confirmação de presença nas visitas).
+   - Depois, rode `supabase/migrations/0010_leads_meta.sql` (leads dos anúncios de cadastro do Facebook e do Instagram).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
@@ -62,3 +63,11 @@ npm run dev
 ## ZAP Imóveis, Viva Real e OLX
 
 O link `/feed/vrsync.xml` lista os imóveis ativos com a ficha completa no padrão VRSync. Cadastre-o no Canal Pro (Integrações). Defina a variável `CONTATO_EMAIL` na Vercel, porque os portais exigem um e-mail de contato. A página de cada imóvel no CRM mostra o que falta para ele entrar no envio.
+
+## Leads do Facebook e do Instagram (Lead Ads)
+
+Quem preenche o formulário de um anúncio de cadastro no Facebook ou no Instagram entra sozinho no funil escolhido para aquele formulário, com a origem "Facebook (anúncio)" ou "Instagram (anúncio)" (ou um nome seu) e todas as respostas no histórico. O mesmo lead nunca entra duas vezes, e um telefone que já tem lead em aberto no funil ganha só uma nota.
+
+1. Rode `supabase/migrations/0010_leads_meta.sql` no SQL Editor do Supabase.
+2. Siga o passo a passo em *Integrações > Leads do Facebook e do Instagram* (`/configuracoes/leads-redes`): webhook do objeto Page com o campo `leadgen` apontando para `/api/leads/meta`, token sem validade de um usuário do sistema e as variáveis `META_PAGE_ID` e `META_ACCESS_TOKEN` na Vercel.
+3. Na mesma tela, ligue a página ao CRM, busque os formulários e escolha o funil e a etapa de cada um. O botão *Buscar agora* traz leads dos últimos 90 dias que ficaram para trás.

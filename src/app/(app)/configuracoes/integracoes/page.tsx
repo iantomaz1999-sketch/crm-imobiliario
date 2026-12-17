@@ -2,6 +2,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { brand } from "@/lib/brand";
 import { portalIssues } from "@/lib/portals";
 import { whatsappConfigured } from "@/lib/whatsapp";
+import { metaLeadsConfigured } from "@/lib/meta-leads";
+import Link from "next/link";
 import type { Property } from "@/lib/types";
 
 export default async function IntegrationsPage() {
@@ -113,6 +115,17 @@ export default async function IntegrationsPage() {
             Na Vercel, cadastre WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID e WHATSAPP_APP_SECRET e faça um novo deploy.
           </li>
         </ol>
+      </section>
+
+      <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold">Leads do Facebook e do Instagram direto no funil</h2>
+        <p className={metaLeadsConfigured() ? "text-green-700" : "text-amber-800"}>
+          {metaLeadsConfigured() ? "Configurado." : "Ainda não configurado."} Quem preenche o formulário de um anúncio de
+          cadastro (Lead Ads) entra sozinho no funil que você escolher para cada formulário, com a origem marcada.
+        </p>
+        <Link href="/configuracoes/leads-redes" className="btn inline-block">
+          Configurar leads das redes sociais
+        </Link>
       </section>
 
       <section className="space-y-3 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200">
