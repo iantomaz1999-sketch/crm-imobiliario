@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { scheduleVisit, updateVisit, deleteVisit, confirmVisit } from "@/app/actions/crm";
 import WhatsAppSend from "@/components/whatsapp-send";
 import { brand } from "@/lib/brand";
+import { pullFromICloud, type CalendarEventRow } from "@/lib/agenda-sync";
+import { createCompromisso, deleteCompromisso, syncNow } from "@/app/actions/agenda";
 import { VISIT_INTEREST_LABELS, VISIT_STATUS_LABELS, type Lead, type Property, type Visit } from "@/lib/types";
 
 const TZ = "America/Sao_Paulo";
@@ -32,8 +34,18 @@ type VisitProperty = Pick<
 
 export default async function AgendaPage() {
   const { supabase } = await requireUser();
+  // Traz o que mudou na agenda do iPhone (no máximo a cada 2 minutos)
+  const sync = await pullFromICloud(supabase);
   const now = nowMs();
   const since = new Date(now - 30 * 86400000).toISOString();
+  const { data: compromissos } = await supabase
+    .from("calendar_events")
+    .select("*")
+    .gte("starts_at", new Date(now - 86400000).toISOString())
+    .lte("starts_at", new Date(now + 30 * 86400000).toISOString())
+    .order("starts_at")
+    .limit(200)
+    .returns<CalendarEventRow[]>();
   const { data: visits } = await supabase
     .from("visits")
     .select("*")
@@ -141,7 +153,22 @@ export default async function AgendaPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4">
-      <h1 className="text-lg font-semibold">Agenda de visitas</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-semibold">Agenda de visitas</h1>
+        {sync.connected ? (
+          <form action={syncNow} className="ml-auto flex items-center gap-2 text-xs text-slate-500">
+            <span>
+              iPhone conectado{sync.lastPullAt ? ` · lido às ${fmtTime(sync.lastPullAt)}` : ""}
+              {sync.error && <span className="text-amber-700"> · aviso: {sync.error}</span>}
+            </span>
+            <button className="btn-ghost">Sincronizar</button>
+          </form>
+        ) : (
+          <Link href="/configuracoes/agenda" className="btn-ghost ml-auto">
+            Conectar agenda do iPhone
+          </Link>
+        )}
+      </div>
 
       <form action={scheduleVisit} className="grid gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200 sm:grid-cols-[1fr_1fr_1fr_auto]">
         <input type="hidden" name="back" value="agenda" />
@@ -172,6 +199,47 @@ export default async function AgendaPage() {
             <ul className="space-y-2">{list.map((v) => <Card key={v.id} v={v} />)}</ul>
           </div>
         ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">Compromissos{sync.connected ? " (CRM e iPhone)" : ""}</h2>
+        <form action={createCompromisso} className="grid gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200 sm:grid-cols-[2fr_1fr_auto_auto]">
+          <input className="input" name="title" required placeholder="Ex.: Cartório, reunião com construtora..." />
+          <input className="input" name="starts_at" type="datetime-local" required aria-label="Data e hora" />
+          <select className="input w-auto" name="duration" defaultValue="60" aria-label="Duração">
+            <option value="30">30 min</option>
+            <option value="60">1 hora</option>
+            <option value="90">1h30</option>
+            <option value="120">2 horas</option>
+            <option value="240">4 horas</option>
+          </select>
+          <button className="btn">Adicionar</button>
+          <input className="input sm:col-span-2" name="location" placeholder="Local (opcional)" />
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" name="all_day" /> Dia inteiro
+          </label>
+        </form>
+        {(compromissos ?? []).length === 0 && <p className="text-sm text-slate-500">Nenhum compromisso nos próximos 30 dias.</p>}
+        <ul className="divide-y divide-slate-100 rounded-xl bg-white text-sm ring-1 ring-slate-200">
+          {(compromissos ?? []).map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="w-40 text-slate-500">
+                {new Date(e.starts_at).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: TZ })}
+                {e.all_day ? " · dia todo" : ` · ${fmtTime(e.starts_at)}`}
+              </span>
+              <span className="font-medium">{e.title}</span>
+              {e.location && <span className="text-xs text-slate-500">{e.location}</span>}
+              {e.origin === "iphone" ? (
+                <span className="ml-auto rounded bg-slate-100 px-1.5 text-xs text-slate-600">iPhone</span>
+              ) : (
+                <form action={deleteCompromisso} className="ml-auto">
+                  <input type="hidden" name="id" value={e.id} />
+                  <button className="text-xs text-red-600 hover:underline">Excluir</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
 
       {done.length > 0 && (

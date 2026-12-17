@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { pushTask } from "@/lib/agenda-sync";
 import { requireUser } from "@/lib/supabase/server";
 import type { ActivityType } from "@/lib/types";
 import { parseMoney } from "@/lib/format";
@@ -131,13 +133,20 @@ export async function addActivity(formData: FormData) {
   if (!leadId || !content) return;
   const type = (text(formData, "type") ?? "nota") as ActivityType;
   const dueAt = text(formData, "due_at");
-  await supabase.from("activities").insert({
-    lead_id: leadId,
-    type,
-    content,
-    due_at: dueAt ? new Date(dueAt).toISOString() : null,
-    done: type !== "tarefa",
-  });
+  // A data digitada é no horário de Brasília (o servidor roda em UTC)
+  const due = dueAt ? new Date(/([zZ]|[+-]\d{2}:\d{2})$/.test(dueAt) ? dueAt : `${dueAt.length === 16 ? `${dueAt}:00` : dueAt}-03:00`) : null;
+  const { data: created } = await supabase
+    .from("activities")
+    .insert({
+      lead_id: leadId,
+      type,
+      content,
+      due_at: due && !Number.isNaN(due.getTime()) ? due.toISOString() : null,
+      done: type !== "tarefa",
+    })
+    .select("id, due_at")
+    .single();
+  if (created?.due_at && type === "tarefa") after(() => pushTask(supabase, created.id));
   // Toca o lead para atualizar "última atividade"
   await supabase.from("leads").update({ updated_at: new Date().toISOString() }).eq("id", leadId);
   revalidatePath(`/leads/${leadId}`);
@@ -149,6 +158,7 @@ export async function toggleActivity(formData: FormData) {
   const leadId = text(formData, "lead_id");
   if (!id) return;
   await supabase.from("activities").update({ done: formData.get("done") === "true" }).eq("id", id);
+  after(() => pushTask(supabase, id));
   if (leadId) revalidatePath(`/leads/${leadId}`);
   revalidatePath("/tarefas");
 }

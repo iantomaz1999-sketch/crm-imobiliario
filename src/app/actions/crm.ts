@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { pushVisit, removeFromICloud } from "@/lib/agenda-sync";
 import { requireUser } from "@/lib/supabase/server";
 import { parseMoney } from "@/lib/format";
 import type { DealDocument } from "@/lib/types";
@@ -45,8 +47,14 @@ export async function scheduleVisit(formData: FormData) {
   const at = brDateTime(text(formData, "scheduled_at"));
   if (!leadId || !at) return;
   const propertyId = text(formData, "property_id");
-  const { error } = await supabase.from("visits").insert({ lead_id: leadId, property_id: propertyId, scheduled_at: at });
+  const { data: created, error } = await supabase
+    .from("visits")
+    .insert({ lead_id: leadId, property_id: propertyId, scheduled_at: at })
+    .select("id")
+    .single();
   if (error) throw new Error(error.message);
+  // Manda para a agenda do iPhone depois de responder (não atrasa a tela)
+  after(() => pushVisit(supabase, created.id));
   const when = new Date(at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   await supabase.from("activities").insert({ lead_id: leadId, type: "visita", content: `Visita agendada para ${when}`, done: true });
   revalidatePath(`/leads/${leadId}`);
@@ -73,6 +81,7 @@ export async function updateVisit(formData: FormData) {
     .select("lead_id, property_id, status, feedback, interest")
     .single();
   if (error) throw new Error(error.message);
+  after(() => pushVisit(supabase, id));
   if (visit && (fields.feedback || fields.interest || status === "realizada")) {
     const interest = { alto: "gostou muito", medio: "talvez", baixo: "não gostou" }[visit.interest as string];
     await supabase.from("activities").insert({
@@ -99,6 +108,7 @@ export async function confirmVisit(formData: FormData) {
     .eq("id", id)
     .select("lead_id")
     .single();
+  after(() => pushVisit(supabase, id));
   if (visit && confirmed) {
     await supabase.from("activities").insert({ lead_id: visit.lead_id, type: "visita", content: "Cliente confirmou presença na visita", done: true });
   }
@@ -111,7 +121,9 @@ export async function deleteVisit(formData: FormData) {
   const { supabase } = await requireUser();
   const id = text(formData, "id");
   if (!id) return;
+  const { data: visit } = await supabase.from("visits").select("icloud_href").eq("id", id).maybeSingle();
   await supabase.from("visits").delete().eq("id", id);
+  if (visit?.icloud_href) after(() => removeFromICloud(supabase, visit.icloud_href));
   revalidatePath("/agenda");
   revalidatePath("/", "layout");
 }
