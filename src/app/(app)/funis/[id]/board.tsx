@@ -2,9 +2,39 @@
 
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
-import { moveLead } from "@/app/actions/leads";
-import type { Lead, Profile, Stage } from "@/lib/types";
+import { moveLead, type MoveResult } from "@/app/actions/leads";
+import { ACTIVITY_LABELS, type ActivityType, type Funnel, type Lead, type Profile, type Stage } from "@/lib/types";
+import FollowupForm from "@/components/followup-form";
+import CommissionForm from "@/components/commission-form";
 import { brl as formatMoney, whatsappLink } from "@/lib/format";
+
+export type CardFollowup = {
+  last: { type: ActivityType; content: string; created_at: string } | null;
+  next: string | null;
+};
+
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} className="ml-auto text-slate-500" aria-label="Fechar">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function daysSince(iso: string) {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -15,10 +45,16 @@ export default function Board({
   stages,
   leads,
   profiles,
+  funnels,
+  allStages,
+  followups,
 }: {
   stages: Stage[];
   leads: Lead[];
   profiles: Profile[];
+  funnels: Pick<Funnel, "id" | "name">[];
+  allStages: Pick<Stage, "id" | "funnel_id" | "name">[];
+  followups: Record<string, CardFollowup>;
 }) {
   const [, startTransition] = useTransition();
   const [optimisticLeads, applyMove] = useOptimistic(
@@ -28,14 +64,22 @@ export default function Board({
   );
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [followupFor, setFollowupFor] = useState<Lead | null>(null);
+  const [commission, setCommission] = useState<{ lead: Lead; stageName: string; info: MoveResult } | null>(null);
   const names = new Map(profiles.map((p) => [p.id, p.full_name]));
 
   function move(leadId: string, stageId: string) {
     setError(null);
+    const lead = leads.find((l) => l.id === leadId);
+    if (!lead || lead.stage_id === stageId) return;
     startTransition(async () => {
       applyMove({ leadId, stageId });
       try {
-        await moveLead(leadId, stageId);
+        const info = await moveLead(leadId, stageId);
+        if (info.askCommission) {
+          const stageName = allStages.find((s) => s.id === stageId)?.name ?? "negociação";
+          setCommission({ lead, stageName, info });
+        }
       } catch {
         setError("Não foi possível mover o lead. Tente de novo.");
       }
@@ -97,7 +141,33 @@ export default function Board({
                           · {idle === 0 ? "hoje" : `${idle}d sem ação`}
                         </span>
                       </div>
+                      {(() => {
+                        const f = followups[lead.id];
+                        if (!f?.last && !f?.next) return null;
+                        const late = f.next && new Date(f.next).getTime() < Date.now();
+                        return (
+                          <div className="mt-2 space-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600">
+                            {f.last && (
+                              <p className="line-clamp-2">
+                                <span className="font-medium">{ACTIVITY_LABELS[f.last.type]} {shortDate(f.last.created_at)}:</span> {f.last.content}
+                              </p>
+                            )}
+                            {f.next && (
+                              <p className={late ? "font-medium text-red-600" : "text-brand-700"}>
+                                Próximo contato: {shortDate(f.next)}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
                       <div className="mt-2 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setFollowupFor(lead)}
+                          className="rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-700"
+                        >
+                          + Follow-up
+                        </button>
                         {lead.phone && (
                           <a
                             href={whatsappLink(lead.phone)}
@@ -114,10 +184,16 @@ export default function Board({
                           onChange={(e) => move(lead.id, e.target.value)}
                           className="ml-auto max-w-36 rounded-md border border-slate-200 bg-white px-1 py-1 text-xs"
                         >
-                          {stages.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
+                          {funnels.map((f) => (
+                            <optgroup key={f.id} label={f.name}>
+                              {allStages
+                                .filter((s) => s.funnel_id === f.id)
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.name}
+                                  </option>
+                                ))}
+                            </optgroup>
                           ))}
                         </select>
                       </div>
@@ -129,6 +205,26 @@ export default function Board({
           );
         })}
       </div>
+      {followupFor && (
+        <Modal title={`Follow-up · ${followupFor.name}`} onClose={() => setFollowupFor(null)}>
+          <FollowupForm leadId={followupFor.id} compact onDone={() => setFollowupFor(null)} />
+        </Modal>
+      )}
+      {commission && (
+        <Modal title={`Comissão · ${commission.lead.name}`} onClose={() => setCommission(null)}>
+          <p className="mb-3 text-sm text-slate-600">
+            O lead entrou em <strong>{commission.stageName}</strong>. Informe a comissão deste negócio. Dá para editar depois no lead ou em Negócios.
+          </p>
+          <CommissionForm
+            leadId={commission.lead.id}
+            kind={commission.info.kind}
+            value={commission.info.suggestedValue}
+            pct={commission.info.suggestedPct}
+            onDone={() => setCommission(null)}
+            onSkip={() => setCommission(null)}
+          />
+        </Modal>
+      )}
     </>
   );
 }

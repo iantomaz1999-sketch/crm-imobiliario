@@ -11,6 +11,13 @@ function text(formData: FormData, key: string) {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
+/** "2026-12-20T14:30" digitado no horário de Brasília → ISO. */
+function brDateTime(v: string | null) {
+  if (!v) return null;
+  const d = new Date(`${v}:00-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 function money(formData: FormData, key: string) {
   return parseMoney(text(formData, key));
 }
@@ -96,22 +103,59 @@ export async function updateLead(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** Move um lead para outra etapa (arrastar no quadro ou trocar no celular). */
-export async function moveLead(leadId: string, stageId: string) {
+export type MoveResult = {
+  /** A etapa de destino pede a comissão e o lead ainda não tem comissão informada. */
+  askCommission: boolean;
+  suggestedValue: number | null;
+  suggestedPct: number | null;
+  kind: "venda" | "locacao";
+};
+
+/** Move um lead para outra etapa (arrastar no quadro, trocar no celular ou mudar de funil). */
+export async function moveLead(leadId: string, stageId: string): Promise<MoveResult> {
   const { supabase } = await requireUser();
   const { data: stage } = await supabase
     .from("stages")
-    .select("funnel_id")
+    .select("funnel_id, asks_commission, funnels(segment)")
     .eq("id", stageId)
-    .single();
+    .single<{ funnel_id: string; asks_commission: boolean; funnels: { segment: string | null } | null }>();
   if (!stage) throw new Error("Etapa não encontrada");
-  const { error } = await supabase
+  const { data: lead, error } = await supabase
     .from("leads")
     .update({ stage_id: stageId, funnel_id: stage.funnel_id })
-    .eq("id", leadId);
+    .eq("id", leadId)
+    .select("property_id, funnel_id")
+    .single();
   if (error) throw new Error(error.message);
-  revalidatePath(`/funis/${stage.funnel_id}`);
+  revalidatePath("/funis/[id]", "page");
   revalidatePath(`/leads/${leadId}`);
+
+  const kind = stage.funnels?.segment === "locacao" ? "locacao" : "venda";
+  const result: MoveResult = { askCommission: false, suggestedValue: null, suggestedPct: null, kind };
+  if (!stage.asks_commission) return result;
+  const { data: deal } = await supabase
+    .from("deals")
+    .select("commission_pct, commission_value")
+    .eq("lead_id", leadId)
+    .eq("status", "em_andamento")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (deal && (deal.commission_pct != null || deal.commission_value != null)) return result;
+  result.askCommission = true;
+  result.suggestedPct = kind === "locacao" ? 100 : 6;
+  if (lead?.property_id) {
+    const { data: p } = await supabase
+      .from("properties")
+      .select("sale_price, rent_price, commission_pct")
+      .eq("id", lead.property_id)
+      .maybeSingle();
+    if (p) {
+      result.suggestedValue = kind === "locacao" ? p.rent_price : p.sale_price;
+      result.suggestedPct = p.commission_pct ?? result.suggestedPct;
+    }
+  }
+  return result;
 }
 
 export async function deleteLead(formData: FormData) {
@@ -135,7 +179,7 @@ export async function addActivity(formData: FormData) {
     lead_id: leadId,
     type,
     content,
-    due_at: dueAt ? new Date(dueAt).toISOString() : null,
+    due_at: brDateTime(dueAt),
     done: type !== "tarefa",
   });
   // Toca o lead para atualizar "última atividade"
@@ -151,4 +195,39 @@ export async function toggleActivity(formData: FormData) {
   await supabase.from("activities").update({ done: formData.get("done") === "true" }).eq("id", id);
   if (leadId) revalidatePath(`/leads/${leadId}`);
   revalidatePath("/tarefas");
+}
+
+/**
+ * Registra um follow-up (andamento) no caminho do lead: o que aconteceu, quando,
+ * e opcionalmente o próximo contato, que vira uma tarefa com lembrete no painel.
+ */
+export async function addFollowup(formData: FormData) {
+  const { supabase } = await requireUser();
+  const leadId = text(formData, "lead_id");
+  const content = text(formData, "content");
+  if (!leadId || !content) return;
+  const allowed = ["ligacao", "whatsapp", "visita", "email", "nota"];
+  const typeIn = text(formData, "type") ?? "nota";
+  const type = allowed.includes(typeIn) ? typeIn : "nota";
+  const happenedAt = brDateTime(text(formData, "happened_at"));
+  const rows: Record<string, unknown>[] = [
+    { lead_id: leadId, type, content, done: true, ...(happenedAt ? { created_at: happenedAt } : {}) },
+  ];
+  const nextAt = brDateTime(text(formData, "next_at"));
+  if (nextAt) {
+    rows.push({
+      lead_id: leadId,
+      type: "tarefa",
+      content: `Próximo contato: ${text(formData, "next_note") ?? "retornar ao cliente"}`,
+      due_at: nextAt,
+      done: false,
+    });
+  }
+  const { error } = await supabase.from("activities").insert(rows);
+  if (error) throw new Error(error.message);
+  await supabase.from("leads").update({ updated_at: new Date().toISOString() }).eq("id", leadId);
+  revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/funis/[id]", "page");
+  revalidatePath("/tarefas");
+  revalidatePath("/");
 }
