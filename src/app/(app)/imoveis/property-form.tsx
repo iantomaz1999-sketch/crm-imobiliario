@@ -10,6 +10,8 @@ import {
   type Photo,
   type Property,
 } from "@/lib/types";
+import type { OwnerSummary } from "@/app/actions/owners";
+import OwnerPicker, { type OwnerDraft } from "./owner-picker";
 import { FEATURE_GROUPS, HAS_FLOOR, LAND_TYPES, RENT_GUARANTEES, USAGE_LABELS, VRSYNC_TYPES } from "@/lib/portals";
 
 function triValue(v: boolean | null | undefined) {
@@ -72,9 +74,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export type OwnerDefaults = { name: string | null; phone: string | null; email: string | null };
-
-export default function PropertyForm({ property, owner }: { property?: Property; owner?: OwnerDefaults }) {
+export default function PropertyForm({
+  property,
+  owner,
+  ownerDraft,
+}: {
+  property?: Property;
+  /** Proprietário já vinculado ao imóvel */
+  owner?: OwnerSummary | null;
+  /** Dados para já abrir o cadastro de um proprietário novo (ex.: vindo da captação) */
+  ownerDraft?: OwnerDraft | null;
+}) {
   const [state, action, pending] = useActionState(saveProperty, undefined);
   const [photos, setPhotos] = useState<Photo[]>(property?.photos ?? []);
   const [uploading, setUploading] = useState(0);
@@ -455,18 +465,8 @@ export default function PropertyForm({ property, owner }: { property?: Property;
       </Section>
 
       <Section title="Proprietário (só a equipe vê)">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Nome">
-            <input className="input" name="owner_name" defaultValue={p?.owner_name ?? owner?.name ?? ""} />
-          </Field>
-          <Field label="WhatsApp">
-            <input className="input" name="owner_phone" inputMode="tel" defaultValue={p?.owner_phone ?? owner?.phone ?? ""} />
-          </Field>
-          <Field label="E-mail">
-            <input className="input" name="owner_email" type="email" defaultValue={p?.owner_email ?? owner?.email ?? ""} />
-          </Field>
-        </div>
-        <Field label="Observações internas">
+        <OwnerPicker initial={owner} draft={ownerDraft} />
+        <Field label="Observações internas sobre este imóvel">
           <textarea className="input" name="owner_notes" rows={2} defaultValue={p?.owner_notes ?? ""} />
         </Field>
       </Section>

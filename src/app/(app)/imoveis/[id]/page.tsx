@@ -9,6 +9,7 @@ import { matchReasons, hasSearch } from "@/lib/match";
 import { brl } from "@/lib/format";
 import WhatsAppSend from "@/components/whatsapp-send";
 import ConfirmBox from "./confirm-box";
+import type { OwnerSummary } from "@/app/actions/owners";
 import PropertyForm from "../property-form";
 import ShareBox from "./share-box";
 
@@ -39,6 +40,18 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
     await supabase.from("property_confirmations").update({ seen: true }).eq("property_id", id).eq("seen", false);
   }
   if (!property) notFound();
+
+  const { data: owner } = property.owner_id
+    ? await supabase
+        .from("owners")
+        .select("id, name, phone, email, document")
+        .eq("id", property.owner_id)
+        .maybeSingle<OwnerSummary>()
+    : { data: null };
+  // Imóvel antigo, com o proprietário só digitado: já abre o cadastro com esses dados
+  const ownerDraft = !owner && (property.owner_name || property.owner_phone)
+    ? { name: property.owner_name, phone: property.owner_phone, email: property.owner_email }
+    : null;
 
   const { data: openStages } = await supabase.from("stages").select("id").eq("kind", "open");
   const { data: openLeads } = await supabase
@@ -146,7 +159,7 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
           </div>
         )}
       </div>
-      <PropertyForm property={property} />
+      <PropertyForm property={property} owner={owner} ownerDraft={ownerDraft} />
       <form action={deleteProperty} className="mx-auto max-w-4xl px-4 pb-8">
         <input type="hidden" name="id" value={property.id} />
         <button className="text-sm text-red-600 hover:underline">Excluir imóvel e fotos</button>

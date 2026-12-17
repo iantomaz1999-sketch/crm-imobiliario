@@ -132,6 +132,7 @@ export type Property = {
   features: string[];
   photos: Photo[];
   video_url: string | null;
+  owner_id: string | null;
   owner_name: string | null;
   owner_phone: string | null;
   owner_notes: string | null;
@@ -157,6 +158,18 @@ export type Property = {
   confirm_token: string;
   confirmed_at: string | null;
   confirm_requested_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Owner = {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  document: string | null;
+  notes: string | null;
+  lead_id: string | null;
   created_at: string;
   updated_at: string;
 };

@@ -17,6 +17,7 @@ Próxima etapa do plano: integração com a Loft CRM.
    - Depois rode `supabase/migrations/0005_vendas_visitas_negocios.sql` (match, visitas, mensagens, captação de leads, negócios e metas).
    - Depois, rode `supabase/migrations/0006_whatsapp.sql` (conversas do WhatsApp pela API oficial).
    - Depois, rode `supabase/migrations/0007_pos_venda_confirmacao.sql` (aniversários do pós-venda e confirmação de presença nas visitas).
+   - Depois, rode `supabase/migrations/0008_proprietarios.sql` (cadastro de proprietários e vínculo do imóvel com o proprietário; os proprietários já digitados nos imóveis viram cadastros automaticamente).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
