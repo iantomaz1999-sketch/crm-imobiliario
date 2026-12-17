@@ -17,6 +17,8 @@ Próxima etapa do plano: integração com a Loft CRM.
    - Depois rode `supabase/migrations/0005_vendas_visitas_negocios.sql` (match, visitas, mensagens, captação de leads, negócios e metas).
    - Depois, rode `supabase/migrations/0006_whatsapp.sql` (conversas do WhatsApp pela API oficial).
    - Depois, rode `supabase/migrations/0007_pos_venda_confirmacao.sql` (aniversários do pós-venda e confirmação de presença nas visitas).
+   - Depois, rode `supabase/migrations/0008_proprietarios.sql` (cadastro de proprietários e vínculo do imóvel com o proprietário; os proprietários já digitados nos imóveis viram cadastros automaticamente).
+   - Depois, rode `supabase/migrations/0009_avaliacoes.sql` (avaliações PTAM e laudos, amostra de referenciais, pesquisa de mercado e dados do avaliador).
    - Em **Project Settings > API**, copie a `Project URL` e a chave `anon public`.
 
 2. **Hospedagem (Vercel, plano gratuito)**
@@ -49,6 +51,8 @@ Próxima etapa do plano: integração com a Loft CRM.
 - **Catálogo da Meta:** o link `/feed/meta.xml` lista os imóveis ativos no formato de catálogo de imóveis da Meta, para anúncios no Facebook e no Instagram. Passo a passo em *Integrações*.
 - **Kit Marketplace:** em cada imóvel, o botão *Publicar no Marketplace* junta fotos para baixar, título, preço e descrição prontos para colar.
 - **Confirmação pelo proprietário:** cada imóvel tem um link secreto (`/confirmar/...`). O CRM abre o seu WhatsApp com a mensagem pronta; o proprietário toca em "tudo certo", "preciso corrigir" (com novo preço) ou "não está mais disponível". A resposta atualiza o imóvel na hora (vendido/alugado sai do portal e do feed) e aparece no painel. O painel lista os imóveis ativos sem confirmação há 30 dias ou mais.
+- **Avaliação mercadológica (PTAM, laudo pericial e parecer de assistente técnico):** em *Avaliações* ou no botão *Nova avaliação (PTAM)* do imóvel. Os dados do cadastro e do proprietário já entram na caracterização (campos com os mesmos nomes do dicionário `campos-ptam.md`). A amostra sai da carteira, da *Pesquisa de mercado* ou é digitada. O CRM faz o Método Comparativo Direto com tratamento por fatores: fator de oferta, idade e conservação por Ross-Heidecke (tabela corrigida), topografia, nível e consistência do IBAPE/SP, separação terreno x construção pelo CUB, saneamento (média ± 30% ou Chauvenet), IC 80%, graus de fundamentação e precisão da NBR 14653-2, campo de arbítrio e arredondamento abaixo de 0,5%. O documento sai pronto para imprimir ou salvar em PDF, com memória de cálculo, valor por extenso, assinatura, currículo e tabelas; o que falta preencher aparece em amarelo. Sem CNAI em *Dados do avaliador*, o título vira "Parecer de Avaliação Mercadológica", sem selo.
+- **Pesquisa de mercado:** cole a planilha "Imóveis à venda — Rio Preto e região" (com o cabeçalho) e os anúncios viram amostra para as avaliações, com R$/m² médio e mediano por filtro, e marcação de preço que caiu ou subiu quando o mesmo link volta.
 - **Lead ligado ao imóvel:** na ficha do lead você escolhe o imóvel de interesse, e o imóvel mostra quem está interessado.
 
 ## Desenvolvimento local

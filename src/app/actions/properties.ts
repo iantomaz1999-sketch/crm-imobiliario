@@ -94,8 +94,6 @@ export async function saveProperty(
     features: formData.getAll("features").map(String),
     photos: parsePhotos(formData),
     video_url: text(formData, "video_url"),
-    owner_name: text(formData, "owner_name"),
-    owner_phone: text(formData, "owner_phone"),
     owner_notes: text(formData, "owner_notes"),
     publish_meta: formData.get("publish_meta") === "on",
     publish_portals: formData.get("publish_portals") === "on",
@@ -116,8 +114,22 @@ export async function saveProperty(
     exclusive: formData.get("exclusive") === "on",
     authorization_until: text(formData, "authorization_until"),
     commission_pct: num(formData, "commission_pct"),
-    owner_email: text(formData, "owner_email"),
   };
+
+  // Proprietário vinculado: o imóvel guarda o id e uma cópia do nome e contato,
+  // que as mensagens, a agenda e a confirmação pelo WhatsApp já usam.
+  const ownerId = text(formData, "owner_id");
+  let owner = { owner_id: null as string | null, owner_name: null as string | null, owner_phone: null as string | null, owner_email: null as string | null };
+  if (ownerId) {
+    const { data: o } = await supabase
+      .from("owners")
+      .select("id, name, phone, email")
+      .eq("id", ownerId)
+      .maybeSingle<{ id: string; name: string; phone: string | null; email: string | null }>();
+    if (!o) return { error: "Proprietário não encontrado. Escolha de novo ou cadastre." };
+    owner = { owner_id: o.id, owner_name: o.name, owner_phone: o.phone, owner_email: o.email };
+  }
+  const row = { ...fields, ...owner };
 
   if (fields.status === "ativo" && fields.photos.length === 0) {
     return { error: "Para ativar o anúncio, adicione pelo menos uma foto." };
@@ -125,12 +137,12 @@ export async function saveProperty(
 
   let savedId = id;
   if (id) {
-    const { error } = await supabase.from("properties").update(fields).eq("id", id);
+    const { error } = await supabase.from("properties").update(row).eq("id", id);
     if (error) return { error: error.message };
   } else {
     const { data, error } = await supabase
       .from("properties")
-      .insert(fields)
+      .insert(row)
       .select("id, code")
       .single();
     if (error) return { error: error.message };
