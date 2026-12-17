@@ -2,6 +2,8 @@ import Link from "next/link";
 
 const LINKS = [
   { href: "/negocios", label: "Negócios, comissões e metas" },
+  { href: "/avaliacoes", label: "Avaliações (PTAM e laudos)" },
+  { href: "/mercado", label: "Pesquisa de mercado (anúncios)" },
   { href: "/tarefas", label: "Tarefas" },
   { href: "/agenda", label: "Agenda de visitas" },
   { href: "/captacao", label: "Captação e exclusividade" },
@@ -10,6 +12,7 @@ const LINKS = [
   { href: "/imoveis/ficha-em-branco", label: "Ficha de imóvel em branco" },
   { href: "/configuracoes/mensagens", label: "Mensagens prontas de WhatsApp" },
   { href: "/configuracoes/funis", label: "Configurar funis e follow-up" },
+  { href: "/configuracoes/avaliador", label: "Dados do avaliador (PTAM)" },
   { href: "/configuracoes/integracoes", label: "Integrações (Meta, portais, captação de leads)" },
   { href: "/vitrine", label: "Ver meu portal ↗" },
 ];

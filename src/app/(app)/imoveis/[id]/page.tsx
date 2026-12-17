@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteProperty } from "@/app/actions/properties";
 import { createDeal } from "@/app/actions/crm";
+import { createAppraisal } from "@/app/actions/appraisals";
+import { APPRAISAL_STATUS_LABELS, type Appraisal } from "@/lib/ptam/model";
 import type { Lead, Property, PropertyConfirmation } from "@/lib/types";
 import { portalIssues } from "@/lib/portals";
 import { matchReasons, hasSearch } from "@/lib/match";
@@ -21,7 +23,7 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
   const { id } = await params;
   const { salvo } = await searchParams;
   const { supabase } = await requireUser();
-  const [{ data: property }, { data: leads }, { data: history }] = await Promise.all([
+  const [{ data: property }, { data: leads }, { data: history }, { data: appraisals }] = await Promise.all([
     supabase.from("properties").select("*").eq("id", id).maybeSingle<Property>(),
     supabase
       .from("leads")
@@ -35,6 +37,12 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
       .order("created_at", { ascending: false })
       .limit(5)
       .returns<PropertyConfirmation[]>(),
+    supabase
+      .from("appraisals")
+      .select("id, number, status, purpose, final_value, issued_at")
+      .eq("property_id", id)
+      .order("created_at", { ascending: false })
+      .returns<Pick<Appraisal, "id" | "number" | "status" | "purpose" | "final_value" | "issued_at">[]>(),
   ]);
   if (history?.some((h) => !h.seen)) {
     await supabase.from("property_confirmations").update({ seen: true }).eq("property_id", id).eq("seen", false);
@@ -90,14 +98,35 @@ export default async function EditPropertyPage({ params, searchParams }: PagePro
             Ficha para imprimir
           </Link>
           <Link href={`/imoveis/${property.id}/avaliacao`} className="btn-ghost">
-            Avaliar pelo mercado
+            Estudo rápido de valor
           </Link>
+          <form action={createAppraisal}>
+            <input type="hidden" name="property_id" value={property.id} />
+            <button className="btn-ghost">Nova avaliação (PTAM)</button>
+          </form>
           {property.purpose !== "locacao" && (
             <Link href={`/calculadora?imovel=${property.id}`} className="btn-ghost">
               Simular financiamento
             </Link>
           )}
         </div>
+        {appraisals && appraisals.length > 0 && (
+          <div className="rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200">
+            <span className="font-medium">Avaliações:</span>{" "}
+            {appraisals.map((a, i) => (
+              <span key={a.id}>
+                {i > 0 && " · "}
+                <Link href={`/avaliacoes/${a.id}`} className="underline">
+                  {a.number}
+                </Link>{" "}
+                <span className="text-slate-500">
+                  {APPRAISAL_STATUS_LABELS[a.status]}
+                  {a.final_value != null && ` · ${brl(Number(a.final_value))}${a.purpose === "locacao" ? "/mês" : ""}`}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
         <form action={createDeal} className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200">
           <span className="font-medium">Proposta e contrato em PDF:</span>
           <input type="hidden" name="property_id" value={property.id} />

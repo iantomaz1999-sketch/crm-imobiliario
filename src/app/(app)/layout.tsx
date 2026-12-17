@@ -12,6 +12,8 @@ const ITEMS = [
   { href: "/imoveis", label: "Imóveis", icon: "⌂" },
   { href: "/agenda", label: "Agenda de visitas", icon: "◷" },
   { href: "/negocios", label: "Negócios e metas", icon: "$" },
+  { href: "/avaliacoes", label: "Avaliações (PTAM)", icon: "⚖" },
+  { href: "/mercado", label: "Pesquisa de mercado", icon: "▥" },
   { href: "/tarefas", label: "Tarefas", icon: "✓" },
   { href: "/captacao", label: "Captação e exclusividade", icon: "⚑" },
   { href: "/relatorios", label: "Origem dos leads", icon: "▤" },
