@@ -62,3 +62,15 @@ npm run dev
 ## ZAP Imóveis, Viva Real e OLX
 
 O link `/feed/vrsync.xml` lista os imóveis ativos com a ficha completa no padrão VRSync. Cadastre-o no Canal Pro (Integrações). Defina a variável `CONTATO_EMAIL` na Vercel, porque os portais exigem um e-mail de contato. A página de cada imóvel no CRM mostra o que falta para ele entrar no envio.
+
+## Outros portais (Imovelweb, Chaves na Mão, 123i e outros)
+
+Cada portal lê um padrão de XML, e o CRM gera um link para cada um, sempre com os mesmos imóveis do envio para o ZAP:
+
+| Link | Padrão | Portais |
+| --- | --- | --- |
+| `/feed/vrsync.xml` | VRSync | ZAP, Viva Real, OLX, 123i, SP Imóvel e portais que aceitam o padrão Viva Real |
+| `/feed/zap-classico.xml` | ZAP clássico (raiz `<Carga>`) | Imovelweb, Portal CRECI e portais que pedem o "XML padrão de mercado" |
+| `/feed/chavesnamao.xml` | Próprio do Chaves na Mão (raiz `<Document>`) | Chaves na Mão |
+
+O passo a passo de cada portal está em *Configurações > Integrações > Outros portais*. Se o Chaves na Mão passar um código de cliente, cadastre-o na variável `CHAVESNAMAO_CODIGO_CLIENTE`.

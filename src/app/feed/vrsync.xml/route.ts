@@ -1,6 +1,7 @@
 import { brand } from "@/lib/brand";
 import { portalIssues, VRSYNC_TYPES, RENT_GUARANTEES, vrsyncFeatures } from "@/lib/portals";
 import { listPublicProperties, type PublicProperty } from "@/lib/public-properties";
+import { cdata, esc, siteBase, tag, xmlResponse } from "@/lib/xml";
 
 /**
  * Feed no padrão VRSync, aceito por ZAP Imóveis, Viva Real e OLX (Grupo OLX, via Canal Pro).
@@ -8,27 +9,6 @@ import { listPublicProperties, type PublicProperty } from "@/lib/public-properti
  * Entram só imóveis ativos, com "Enviar para os portais" marcado e com a ficha completa
  * (a página do imóvel no CRM mostra o que falta).
  */
-
-function esc(v: unknown) {
-  return String(v ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
-}
-
-function cdata(v: unknown) {
-  const s = String(v ?? "")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replace(/]]>/g, "]]]]><![CDATA[>");
-  return `<![CDATA[${s}]]>`;
-}
-
-function tag(name: string, value: unknown, attrs = "") {
-  if (value == null || value === "") return "";
-  return `<${name}${attrs}>${esc(value)}</${name}>`;
-}
 
 function money(name: string, value: number | null, attrs = "") {
   return value == null ? "" : `<${name} currency="BRL"${attrs}>${Math.round(value)}</${name}>`;
@@ -123,7 +103,7 @@ function contactInfo(base: string) {
 }
 
 export async function GET(request: Request) {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
+  const base = siteBase(request);
   const properties = (await listPublicProperties()).filter(
     (p) => p.status === "ativo" && p.publish_portals && portalIssues(p).length === 0,
   );
@@ -143,10 +123,5 @@ ${properties.map((p) => listing(p, base)).join("\n")}
 </ListingDataFeed>
 `;
 
-  return new Response(xml, {
-    headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
-    },
-  });
+  return xmlResponse(xml);
 }
