@@ -509,7 +509,7 @@ export default function PropertyForm({ property, owner }: { property?: Property;
         </label>
       </Section>
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3">
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0 -mx-4 flex items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3">
         {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
         <button className="btn ml-auto" disabled={pending || uploading > 0}>
           {pending ? "Salvando..." : "Salvar imóvel"}

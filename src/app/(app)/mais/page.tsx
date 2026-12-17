@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallButton } from "@/components/pwa";
 
 const LINKS = [
   { href: "/negocios", label: "Negócios, comissões e metas" },
@@ -18,6 +19,7 @@ export default function MorePage() {
   return (
     <div className="mx-auto w-full max-w-md space-y-2 p-4">
       <h1 className="text-lg font-semibold">Mais</h1>
+      <InstallButton tone="light" className="rounded-xl bg-white ring-1 ring-slate-200" />
       <ul className="divide-y divide-slate-100 rounded-xl bg-white ring-1 ring-slate-200">
         {LINKS.map((l) => (
           <li key={l.href}>

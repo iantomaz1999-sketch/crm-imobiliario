@@ -60,7 +60,7 @@ export default function Gallery({ photos, title }: { photos: { url: string }[]; 
       </div>
 
       {open != null && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/95" role="dialog" aria-modal>
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/95 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal>
           <div className="flex items-center justify-between p-3 text-sm text-white">
             <span>
               {open + 1} / {count}
