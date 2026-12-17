@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Montserrat } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { OfflineBanner, ServiceWorkerRegister } from "@/components/pwa";
 
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <OfflineBanner />
         <ServiceWorkerRegister />
+        <Analytics />
       </body>
     </html>
   );
