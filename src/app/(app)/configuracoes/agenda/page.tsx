@@ -77,8 +77,8 @@ export default async function AgendaSettingsPage({ searchParams }: PageProps<"/c
               <li>Cole o e-mail do Apple ID e essa senha abaixo. Não use a sua senha normal da Apple.</li>
             </ol>
             <form action={connectICloud} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-              <input className="input" name="apple_id" type="email" required placeholder="E-mail do Apple ID" autoComplete="off" />
-              <input className="input" name="app_password" type="password" required placeholder="Senha de app (xxxx-xxxx-xxxx-xxxx)" autoComplete="off" />
+              <input className="input" name="apple_id" type="email" required placeholder="E-mail do Apple ID" autoComplete="off" data-1p-ignore data-lpignore="true" />
+              <input className="input" name="app_password" type="text" required placeholder="Senha de app (xxxx-xxxx-xxxx-xxxx)" autoComplete="off" autoCapitalize="none" spellCheck={false} data-1p-ignore data-lpignore="true" />
               <button className="btn">Conectar</button>
             </form>
           </>
