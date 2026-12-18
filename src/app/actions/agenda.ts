@@ -24,7 +24,7 @@ const PAGE = "/configuracoes/agenda";
 /** Conecta a agenda do iCloud com o Apple ID e uma senha de app. */
 export async function connectICloud(formData: FormData) {
   const { supabase, user } = await requireUser();
-  const appleId = text(formData, "apple_id");
+  const appleId = text(formData, "apple_id")?.toLowerCase();
   const password = text(formData, "app_password")?.replace(/\s+/g, "");
   if (!appleId || !password) redirect(`${PAGE}?erro=${encodeURIComponent("Preencha o Apple ID e a senha de app.")}`);
 
