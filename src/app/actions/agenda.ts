@@ -27,6 +27,14 @@ export async function connectICloud(formData: FormData) {
   const appleId = text(formData, "apple_id")?.toLowerCase();
   const password = text(formData, "app_password")?.replace(/\s+/g, "");
   if (!appleId || !password) redirect(`${PAGE}?erro=${encodeURIComponent("Preencha o Apple ID e a senha de app.")}`);
+  // Senha de app da Apple: 16 letras, em 4 blocos de 4 (com ou sem hífens)
+  if (!/^[a-z]{4}-?[a-z]{4}-?[a-z]{4}-?[a-z]{4}$/i.test(password)) {
+    redirect(
+      `${PAGE}?erro=${encodeURIComponent(
+        "Isso não parece uma senha de app da Apple (16 letras no formato xxxx-xxxx-xxxx-xxxx). Se o navegador preencheu a senha sozinho, apague e cole a senha de app gerada em account.apple.com.",
+      )}`,
+    );
+  }
 
   let message: string | null = null;
   try {
@@ -44,7 +52,7 @@ export async function connectICloud(formData: FormData) {
     });
     if (error) throw new Error(error.message);
   } catch (err) {
-    message = err instanceof ICloudError ? err.message : `Não foi possível conectar: ${err instanceof Error ? err.message : err}`;
+    message = err instanceof ICloudError ? `${err.message} (Apple ID usado: ${appleId})` : `Não foi possível conectar: ${err instanceof Error ? err.message : err}`;
   }
   if (message) redirect(`${PAGE}?erro=${encodeURIComponent(message)}`);
 
@@ -77,10 +85,11 @@ export async function resetFeedToken() {
   revalidatePath(PAGE);
 }
 
+/** Abre a Agenda lendo o iPhone na hora e mostrando o que veio. */
 export async function syncNow() {
-  const { supabase } = await requireUser();
-  await pullFromICloud(supabase, { force: true });
+  await requireUser();
   revalidatePath("/agenda");
+  redirect(`/agenda?ler=${Date.now()}`);
 }
 
 export async function createCompromisso(formData: FormData) {

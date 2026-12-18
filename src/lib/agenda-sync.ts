@@ -251,7 +251,13 @@ export async function pushAllUpcoming(supabase: SupabaseClient) {
 
 // ---------- iPhone → CRM ----------
 
-export type PullResult = { connected: boolean; lastPullAt: string | null; error: string | null };
+export type PullResult = {
+  connected: boolean;
+  lastPullAt: string | null;
+  error: string | null;
+  /** Só quando a leitura rodou agora: o que veio do iCloud */
+  report?: { calendars: { name: string; events: number | null }[]; others: number };
+};
 
 const fmtBr = (d: Date) => d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const moved = (a: Date, b: string | null) => !b || Math.abs(a.getTime() - new Date(b).getTime()) > 60000;
@@ -276,6 +282,13 @@ export async function pullFromICloud(supabase: SupabaseClient, opts: { force?: b
     const calendars = await listCalendars(conn.auth, conn.home);
     const results = await Promise.allSettled(calendars.map((c) => eventsInRange(conn.auth, c.href, from, to)));
     const allOk = results.every((r) => r.status === "fulfilled");
+    const report: NonNullable<PullResult["report"]> = {
+      calendars: calendars.map((c, i) => {
+        const r = results[i];
+        return { name: c.name || "(sem nome)", events: r.status === "fulfilled" ? r.value.length : null };
+      }),
+      others: 0,
+    };
 
     const crm = { visita: new Map<string, ParsedEvent>(), tarefa: new Map<string, ParsedEvent>(), compromisso: new Map<string, ParsedEvent>() };
     const others: { key: string; href: string; ev: ParsedEvent }[] = [];
@@ -293,12 +306,19 @@ export async function pullFromICloud(supabase: SupabaseClient, opts: { force?: b
     await pullVisits(supabase, conn, crm.visita, from, to);
     await pullTasks(supabase, conn, crm.tarefa, from, to);
     await pullCompromissos(supabase, conn, crm.compromisso, from, to);
-    await pullOthers(supabase, conn, others, from, to, allOk);
+    const saveError = await pullOthers(supabase, conn, others, from, to, allOk);
+    report.others = others.length;
 
     const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
-    const error = failed ? String(failed.reason instanceof Error ? failed.reason.message : failed.reason) : null;
+    const error = failed
+      ? String(failed.reason instanceof Error ? failed.reason.message : failed.reason)
+      : saveError
+        ? `Erro ao salvar compromissos do iPhone: ${saveError}`
+        : calendars.length === 0
+          ? "Nenhuma agenda encontrada na conta do iCloud."
+          : null;
     await supabase.from("agenda_sync").update({ last_error: error }).eq("user_id", conn.userId);
-    return { connected: true, lastPullAt: startedAt, error };
+    return { connected: true, lastPullAt: startedAt, error, report };
   } catch (err) {
     await saveError(supabase, conn.userId, err);
     return { connected: true, lastPullAt: startedAt, error: err instanceof Error ? err.message : String(err) };
@@ -409,7 +429,8 @@ async function pullOthers(
   from: Date,
   to: Date,
   allOk: boolean,
-) {
+): Promise<string | null> {
+  let saveError: string | null = null;
   if (items.length) {
     const rows = items.map(({ key, href, ev }) => ({
       created_by: conn.userId,
@@ -424,11 +445,12 @@ async function pullOthers(
       notes: ev.description?.slice(0, 2000) ?? null,
     }));
     for (let i = 0; i < rows.length; i += 200) {
-      await supabase.from("calendar_events").upsert(rows.slice(i, i + 200), { onConflict: "created_by,icloud_key" });
+      const { error } = await supabase.from("calendar_events").upsert(rows.slice(i, i + 200), { onConflict: "created_by,icloud_key" });
+      if (error) saveError = error.message;
     }
   }
   // Compromissos que sumiram do iPhone somem do CRM (só se todas as agendas foram lidas)
-  if (!allOk) return;
+  if (!allOk || saveError) return saveError;
   const seen = new Set(items.map((i) => i.key));
   const { data: existing } = await supabase
     .from("calendar_events")
@@ -440,4 +462,5 @@ async function pullOthers(
   for (let i = 0; i < gone.length; i += 100) {
     await supabase.from("calendar_events").delete().in("id", gone.slice(i, i + 100));
   }
+  return null;
 }
