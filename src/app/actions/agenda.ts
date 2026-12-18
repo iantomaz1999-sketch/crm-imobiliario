@@ -85,10 +85,11 @@ export async function resetFeedToken() {
   revalidatePath(PAGE);
 }
 
+/** Abre a Agenda lendo o iPhone na hora e mostrando o que veio. */
 export async function syncNow() {
-  const { supabase } = await requireUser();
-  await pullFromICloud(supabase, { force: true });
+  await requireUser();
   revalidatePath("/agenda");
+  redirect(`/agenda?ler=${Date.now()}`);
 }
 
 export async function createCompromisso(formData: FormData) {

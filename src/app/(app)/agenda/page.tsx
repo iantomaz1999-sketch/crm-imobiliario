@@ -32,10 +32,11 @@ type VisitProperty = Pick<
   "id" | "code" | "title" | "slug" | "street" | "number" | "neighborhood" | "city" | "owner_name" | "owner_phone"
 >;
 
-export default async function AgendaPage() {
+export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
+  const { ler } = await searchParams;
   const { supabase } = await requireUser();
-  // Traz o que mudou na agenda do iPhone (no máximo a cada 2 minutos)
-  const sync = await pullFromICloud(supabase);
+  // Traz o que mudou na agenda do iPhone (no máximo a cada 2 minutos, ou na hora pelo botão Sincronizar)
+  const sync = await pullFromICloud(supabase, { force: Boolean(ler) });
   const now = nowMs();
   const since = new Date(now - 30 * 86400000).toISOString();
   const { data: compromissos } = await supabase
@@ -169,6 +170,16 @@ export default async function AgendaPage() {
           </Link>
         )}
       </div>
+
+      {sync.report && (
+        <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+          Lido do iPhone agora: {sync.report.calendars.length} agenda(s) do iCloud
+          {sync.report.calendars.length > 0 &&
+            ` (${sync.report.calendars.map((c) => `${c.name}: ${c.events ?? "erro"}`).join(", ")})`}
+          {" · "}
+          {sync.report.others} compromisso(s) do iPhone nos próximos 90 dias.
+        </p>
+      )}
 
       <form action={scheduleVisit} className="grid gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200 sm:grid-cols-[1fr_1fr_1fr_auto]">
         <input type="hidden" name="back" value="agenda" />
