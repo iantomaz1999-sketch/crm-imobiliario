@@ -28,8 +28,9 @@ export async function createFunnel(formData: FormData) {
   await supabase.from("stages").insert([
     { funnel_id: funnel.id, name: "Novo lead", color: "#3b82f6", position: 0, kind: "open" },
     { funnel_id: funnel.id, name: "Em atendimento", color: "#f59e0b", position: 1, kind: "open" },
-    { funnel_id: funnel.id, name: "Ganho", color: "#16a34a", position: 2, kind: "won" },
-    { funnel_id: funnel.id, name: "Perdido", color: "#64748b", position: 3, kind: "lost" },
+    { funnel_id: funnel.id, name: "Negociação", color: "#ec4899", position: 2, kind: "open", asks_commission: true },
+    { funnel_id: funnel.id, name: "Ganho", color: "#16a34a", position: 3, kind: "won" },
+    { funnel_id: funnel.id, name: "Perdido", color: "#64748b", position: 4, kind: "lost" },
   ]);
   refresh();
   redirect(`/configuracoes/funis/${funnel.id}`);

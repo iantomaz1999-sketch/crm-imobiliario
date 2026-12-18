@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { moveLead, type MoveResult } from "@/app/actions/leads";
 import { ACTIVITY_LABELS, type ActivityType, type Funnel, type Lead, type Profile, type Stage } from "@/lib/types";
-import FollowupForm from "@/components/followup-form";
+import LeadPanel from "./lead-panel";
 import CommissionForm from "@/components/commission-form";
 import { brl as formatMoney, whatsappLink } from "@/lib/format";
 
@@ -48,6 +47,7 @@ export default function Board({
   funnels,
   allStages,
   followups,
+  kind,
 }: {
   stages: Stage[];
   leads: Lead[];
@@ -55,6 +55,7 @@ export default function Board({
   funnels: Pick<Funnel, "id" | "name">[];
   allStages: Pick<Stage, "id" | "funnel_id" | "name">[];
   followups: Record<string, CardFollowup>;
+  kind: "venda" | "locacao";
 }) {
   const [, startTransition] = useTransition();
   const [optimisticLeads, applyMove] = useOptimistic(
@@ -64,7 +65,8 @@ export default function Board({
   );
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [followupFor, setFollowupFor] = useState<Lead | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openLead = optimisticLeads.find((l) => l.id === openId) ?? null;
   const [commission, setCommission] = useState<{ lead: Lead; stageName: string; info: MoveResult } | null>(null);
   const names = new Map(profiles.map((p) => [p.id, p.full_name]));
 
@@ -76,7 +78,10 @@ export default function Board({
       applyMove({ leadId, stageId });
       try {
         const info = await moveLead(leadId, stageId);
-        if (info.askCommission) {
+        if (info.askCommission && stages.some((st) => st.id === stageId)) {
+          // Abre o atendimento já com o campo de comissão
+          setOpenId(leadId);
+        } else if (info.askCommission) {
           const stageName = allStages.find((s) => s.id === stageId)?.name ?? "negociação";
           setCommission({ lead, stageName, info });
         }
@@ -123,11 +128,16 @@ export default function Board({
                       key={lead.id}
                       draggable
                       onDragStart={(e) => e.dataTransfer.setData("text/lead-id", lead.id)}
-                      className="cursor-grab rounded-lg bg-white p-3 text-sm shadow-sm ring-1 ring-slate-200 active:cursor-grabbing"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("a, button, select")) return;
+                        setOpenId(lead.id);
+                      }}
+                      title="Clique para abrir o atendimento"
+                      className="cursor-pointer rounded-lg bg-white p-3 text-sm shadow-sm ring-1 ring-slate-200 transition hover:ring-brand-300 active:cursor-grabbing"
                     >
-                      <Link href={`/leads/${lead.id}`} className="font-medium hover:underline">
+                      <button type="button" onClick={() => setOpenId(lead.id)} className="text-left font-medium hover:underline">
                         {lead.name}
-                      </Link>
+                      </button>
                       {lead.interest && (
                         <p className="mt-0.5 line-clamp-2 text-slate-600">{lead.interest}</p>
                       )}
@@ -163,7 +173,7 @@ export default function Board({
                       <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setFollowupFor(lead)}
+                          onClick={() => setOpenId(lead.id)}
                           className="rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-700"
                         >
                           + Follow-up
@@ -205,10 +215,8 @@ export default function Board({
           );
         })}
       </div>
-      {followupFor && (
-        <Modal title={`Follow-up · ${followupFor.name}`} onClose={() => setFollowupFor(null)}>
-          <FollowupForm leadId={followupFor.id} compact onDone={() => setFollowupFor(null)} />
-        </Modal>
+      {openLead && stages.some((st) => st.id === openLead.stage_id) && (
+        <LeadPanel key={openLead.id} lead={openLead} stages={stages} kind={kind} onClose={() => setOpenId(null)} />
       )}
       {commission && (
         <Modal title={`Comissão · ${commission.lead.name}`} onClose={() => setCommission(null)}>

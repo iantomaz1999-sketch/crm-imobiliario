@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/mercado", label: "Pesquisa de mercado (anúncios)" },
   { href: "/tarefas", label: "Tarefas" },
   { href: "/agenda", label: "Agenda de visitas" },
+  { href: "/configuracoes/agenda", label: "Agenda do iPhone (sincronizar)" },
   { href: "/captacao", label: "Captação e exclusividade" },
   { href: "/relatorios", label: "Origem dos leads por portal" },
   { href: "/calculadora", label: "Calculadora de financiamento" },

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { pushTask } from "@/lib/agenda-sync";
 import { requireUser } from "@/lib/supabase/server";
 import type { ActivityType } from "@/lib/types";
 import { parseMoney } from "@/lib/format";
@@ -175,13 +177,20 @@ export async function addActivity(formData: FormData) {
   if (!leadId || !content) return;
   const type = (text(formData, "type") ?? "nota") as ActivityType;
   const dueAt = text(formData, "due_at");
-  await supabase.from("activities").insert({
-    lead_id: leadId,
-    type,
-    content,
-    due_at: brDateTime(dueAt),
-    done: type !== "tarefa",
-  });
+  // A data digitada é no horário de Brasília (o servidor roda em UTC)
+  const due = dueAt ? new Date(/([zZ]|[+-]\d{2}:\d{2})$/.test(dueAt) ? dueAt : `${dueAt.length === 16 ? `${dueAt}:00` : dueAt}-03:00`) : null;
+  const { data: created } = await supabase
+    .from("activities")
+    .insert({
+      lead_id: leadId,
+      type,
+      content,
+      due_at: due && !Number.isNaN(due.getTime()) ? due.toISOString() : null,
+      done: type !== "tarefa",
+    })
+    .select("id, due_at")
+    .single();
+  if (created?.due_at && type === "tarefa") after(() => pushTask(supabase, created.id));
   // Toca o lead para atualizar "última atividade"
   await supabase.from("leads").update({ updated_at: new Date().toISOString() }).eq("id", leadId);
   revalidatePath(`/leads/${leadId}`);
@@ -193,6 +202,7 @@ export async function toggleActivity(formData: FormData) {
   const leadId = text(formData, "lead_id");
   if (!id) return;
   await supabase.from("activities").update({ done: formData.get("done") === "true" }).eq("id", id);
+  after(() => pushTask(supabase, id));
   if (leadId) revalidatePath(`/leads/${leadId}`);
   revalidatePath("/tarefas");
 }
@@ -223,10 +233,52 @@ export async function addFollowup(formData: FormData) {
       done: false,
     });
   }
-  const { error } = await supabase.from("activities").insert(rows);
+  const { data: created, error } = await supabase.from("activities").insert(rows).select("id, type");
   if (error) throw new Error(error.message);
+  const task = created?.find((a) => a.type === "tarefa");
+  if (task) after(() => pushTask(supabase, task.id));
   await supabase.from("leads").update({ updated_at: new Date().toISOString() }).eq("id", leadId);
   revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/funis/[id]", "page");
+  revalidatePath("/tarefas");
+  revalidatePath("/");
+}
+
+export type TimelineItem = { id: string; type: ActivityType; content: string; created_at: string; due_at: string | null; done: boolean; stage_id: string | null };
+
+export type LeadPanelData = {
+  items: TimelineItem[];
+  deal: { id: string; value: number | null; commission_pct: number | null; commission_value: number | null } | null;
+};
+
+/** Histórico e negócio em andamento do lead, para o card expandido do funil. */
+export async function getLeadPanel(leadId: string): Promise<LeadPanelData> {
+  const { supabase } = await requireUser();
+  const [{ data: items }, { data: deal }] = await Promise.all([
+    supabase
+      .from("activities")
+      .select("id, type, content, created_at, due_at, done, stage_id")
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(100)
+      .returns<TimelineItem[]>(),
+    supabase
+      .from("deals")
+      .select("id, value, commission_pct, commission_value")
+      .eq("lead_id", leadId)
+      .eq("status", "em_andamento")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle<NonNullable<LeadPanelData["deal"]>>(),
+  ]);
+  return { items: items ?? [], deal: deal ?? null };
+}
+
+/** Conclui ou reabre uma tarefa direto do card (sem recarregar a página do lead). */
+export async function setTaskDone(id: string, done: boolean) {
+  const { supabase } = await requireUser();
+  await supabase.from("activities").update({ done }).eq("id", id);
+  after(() => pushTask(supabase, id));
   revalidatePath("/funis/[id]", "page");
   revalidatePath("/tarefas");
   revalidatePath("/");

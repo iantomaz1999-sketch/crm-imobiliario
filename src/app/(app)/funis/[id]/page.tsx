@@ -102,6 +102,7 @@ export default async function FunnelPage({ params, searchParams }: PageProps<"/f
         funnels={(allFunnels ?? []).some((f) => f.id === funnel.id) ? allFunnels! : [{ id: funnel.id, name: funnel.name }, ...(allFunnels ?? [])]}
         allStages={allStages ?? []}
         followups={followups}
+        kind={funnel.segment === "locacao" ? "locacao" : "venda"}
       />
     </div>
   );
