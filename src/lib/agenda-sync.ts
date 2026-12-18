@@ -5,6 +5,7 @@ import {
   deleteEvent,
   eventsInRange,
   getEvent,
+  lastListDebug,
   listCalendars,
   putEvent,
   type ICloudAuth,
@@ -280,6 +281,8 @@ export async function pullFromICloud(supabase: SupabaseClient, opts: { force?: b
     const from = new Date(Date.now() - DAY);
     const to = new Date(Date.now() + 90 * DAY);
     const calendars = await listCalendars(conn.auth, conn.home);
+    // A agenda do CRM sempre entra, mesmo se a listagem não a trouxer
+    if (!calendars.some((c) => c.href === conn.calendar)) calendars.push({ href: conn.calendar, name: "CRM Imobiliário" });
     const results = await Promise.allSettled(calendars.map((c) => eventsInRange(conn.auth, c.href, from, to)));
     const allOk = results.every((r) => r.status === "fulfilled");
     const report: NonNullable<PullResult["report"]> = {
@@ -314,8 +317,8 @@ export async function pullFromICloud(supabase: SupabaseClient, opts: { force?: b
       ? String(failed.reason instanceof Error ? failed.reason.message : failed.reason)
       : saveError
         ? `Erro ao salvar compromissos do iPhone: ${saveError}`
-        : calendars.length === 0
-          ? "Nenhuma agenda encontrada na conta do iCloud."
+        : calendars.length <= 1
+          ? `Só encontrei a agenda do CRM no iCloud. Resposta do iCloud: ${lastListDebug}`
           : null;
     await supabase.from("agenda_sync").update({ last_error: error }).eq("user_id", conn.userId);
     return { connected: true, lastPullAt: startedAt, error, report };
