@@ -140,6 +140,9 @@ export async function discoverHome(auth: ICloudAuth) {
   return url.endsWith("/") ? url : `${url}/`;
 }
 
+/** Resumo da última resposta de listagem (para diagnosticar quando nada é encontrado). */
+export let lastListDebug = "";
+
 /** Agendas de eventos da conta (ignora listas de lembretes e caixas de convite). */
 export async function listCalendars(auth: ICloudAuth, home: string): Promise<ICloudCalendar[]> {
   const r = await dav(
@@ -151,14 +154,20 @@ export async function listCalendars(auth: ICloudAuth, home: string): Promise<ICl
   );
   if (r.status >= 400) throw new ICloudError(`Erro ao listar as agendas (${r.status}).`);
   const xml = await r.text();
+  const homePath = new URL(home).pathname.replace(/\/$/, "");
   const out: ICloudCalendar[] = [];
-  for (const { href, body } of responses(xml)) {
-    const type = tag(body, "resourcetype") ?? "";
-    if (!/<(?:[\w-]+:)?calendar\b/i.test(type)) continue;
+  const found = responses(xml);
+  for (const { href, body } of found) {
+    const url = abs(href, r.url || home);
+    if (new URL(url).pathname.replace(/\/$/, "") === homePath) continue;
+    const type = tag(body, "resourcetype") ?? body;
+    // Agenda = recurso "calendar" (namespace CalDAV), exceto caixas de convite e listas de lembretes
+    if (!/calendar/i.test(type) || /schedule-(inbox|outbox)|notification|dropbox/i.test(type)) continue;
     const comps = tag(body, "supported-calendar-component-set");
-    if (comps && !/name="VEVENT"/i.test(comps)) continue;
-    out.push({ href: abs(href, r.url || home), name: decodeXml((tag(body, "displayname") ?? "").trim()) });
+    if (comps && /VTODO/i.test(comps) && !/VEVENT/i.test(comps)) continue;
+    out.push({ href: url, name: decodeXml((tag(body, "displayname") ?? "").trim()) });
   }
+  lastListDebug = `HTTP ${r.status}, ${found.length} item(ns), ${xml.length} bytes: ${xml.replace(/\s+/g, " ").slice(0, 300)}`;
   return out;
 }
 
