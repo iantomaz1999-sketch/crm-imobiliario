@@ -17,6 +17,8 @@ export type Stage = {
   position: number;
   kind: StageKind;
   followup_days: number;
+  /** Ao entrar nesta etapa, o CRM pede o valor da comissão (ex.: Negociação). */
+  asks_commission: boolean;
 };
 
 export type Profile = {
@@ -70,7 +72,12 @@ export type Activity = {
   due_at: string | null;
   done: boolean;
   created_at: string;
+  /** Etapa em que o lead estava quando a atividade foi registrada. */
+  stage_id: string | null;
 };
+
+/** Tipos que o corretor escolhe ao registrar um follow-up. */
+export const FOLLOWUP_TYPES = ["ligacao", "whatsapp", "visita", "email", "nota"] as const satisfies readonly ActivityType[];
 
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   nota: "Nota",

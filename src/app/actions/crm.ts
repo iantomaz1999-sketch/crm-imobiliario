@@ -275,3 +275,65 @@ export async function saveGoal(formData: FormData) {
   revalidatePath("/negocios");
   revalidatePath("/");
 }
+
+/**
+ * Comissão informada quando o lead entra em negociação. Grava no negócio em andamento
+ * do lead (ou abre um, se ainda não houver). Pode ser editada depois no negócio.
+ */
+export async function saveCommission(formData: FormData) {
+  const { supabase } = await requireUser();
+  const leadId = text(formData, "lead_id");
+  if (!leadId) return;
+  const value = num(formData, "value");
+  const pct = num(formData, "commission_pct");
+  const fixed = num(formData, "commission_value");
+  const commissionValue = fixed ?? (value != null && pct != null ? Math.round(value * pct) / 100 : null);
+
+  const { data: lead } = await supabase
+    .from("leads")
+    .select("property_id, funnels(segment)")
+    .eq("id", leadId)
+    .single<{ property_id: string | null; funnels: { segment: string | null } | null }>();
+  const kind = lead?.funnels?.segment === "locacao" ? "locacao" : "venda";
+
+  const { data: open } = await supabase
+    .from("deals")
+    .select("id")
+    .eq("lead_id", leadId)
+    .eq("status", "em_andamento")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const fields = { value, commission_pct: pct, commission_value: commissionValue, updated_at: new Date().toISOString() };
+  if (open) {
+    const { error } = await supabase.from("deals").update(fields).eq("id", open.id);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await supabase.from("deals").insert({
+      ...fields,
+      lead_id: leadId,
+      property_id: lead?.property_id ?? null,
+      kind,
+      status: "em_andamento",
+      documents: DEFAULT_DOCS[kind].map((name) => ({ name, done: false })),
+    });
+    if (error) throw new Error(error.message);
+  }
+
+  const parts = [
+    pct != null && `${pct.toLocaleString("pt-BR")}%`,
+    commissionValue != null &&
+      commissionValue.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+  ].filter(Boolean);
+  await supabase.from("activities").insert({
+    lead_id: leadId,
+    type: "nota",
+    content: `Comissão do negócio: ${parts.join(" = ") || "não informada"}`,
+    done: true,
+  });
+  revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/negocios");
+  revalidatePath("/funis/[id]", "page");
+  revalidatePath("/");
+}
