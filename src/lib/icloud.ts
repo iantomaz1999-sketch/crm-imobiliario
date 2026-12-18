@@ -86,7 +86,8 @@ async function dav(auth: ICloudAuth, url: string, method: string, body?: string,
   const res = await fetch(url, {
     method,
     headers: {
-      Authorization: `Basic ${Buffer.from(`${auth.user}:${auth.pass}`).toString("base64")}`,
+      Authorization: basic(auth),
+      "User-Agent": USER_AGENT,
       ...(body ? { "Content-Type": "application/xml; charset=utf-8" } : {}),
       ...extra,
     },
@@ -95,11 +96,19 @@ async function dav(auth: ICloudAuth, url: string, method: string, body?: string,
     redirect: "follow",
     signal: AbortSignal.timeout(15000),
   });
-  if (res.status === 401 || res.status === 403) {
-    throw new ICloudError("O iCloud recusou o login. Confira o Apple ID e gere uma nova senha de app.");
+  if (res.status === 401) {
+    throw new ICloudError(
+      "O iCloud recusou o login (401). Use o e-mail principal do Apple ID (o mesmo que aparece em Ajustes > seu nome no iPhone) e uma senha de app recém-criada, sem a sua senha normal.",
+    );
+  }
+  if (res.status === 403) {
+    throw new ICloudError(`O iCloud bloqueou o acesso (403 em ${method}). Confira se o iCloud Calendário está ativado no iPhone.`);
   }
   return res;
 }
+
+const USER_AGENT = "CRM-Imobiliario/1.0 (CalDAV)";
+const basic = (auth: ICloudAuth) => `Basic ${Buffer.from(`${auth.user}:${auth.pass}`, "utf8").toString("base64")}`;
 
 const abs = (href: string, base: string) => new URL(href, base).toString();
 
@@ -175,7 +184,8 @@ export async function putEvent(auth: ICloudAuth, href: string, ics: string) {
   const r = await fetch(href, {
     method: "PUT",
     headers: {
-      Authorization: `Basic ${Buffer.from(`${auth.user}:${auth.pass}`).toString("base64")}`,
+      Authorization: basic(auth),
+      "User-Agent": USER_AGENT,
       "Content-Type": "text/calendar; charset=utf-8",
     },
     body: ics,
