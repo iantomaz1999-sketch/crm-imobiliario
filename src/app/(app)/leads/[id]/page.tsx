@@ -2,9 +2,11 @@ import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
-import { addActivity, deleteLead, toggleActivity, updateLead } from "@/app/actions/leads";
+import { deleteLead, toggleActivity, updateLead } from "@/app/actions/leads";
 import { createDeal, scheduleVisit, updateVisit } from "@/app/actions/crm";
 import MessagePicker from "@/components/message-picker";
+import FollowupForm from "@/components/followup-form";
+import CommissionForm from "@/components/commission-form";
 import WhatsappReply from "@/components/whatsapp-reply";
 import { whatsappConfigured, WINDOW_MS } from "@/lib/whatsapp";
 import WhatsAppSend from "@/components/whatsapp-send";
@@ -140,6 +142,23 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     .slice(0, 8);
   const propertyTitle = (pid: string | null) => propertyOptions.find((p) => p.id === pid)?.title ?? "Imóvel";
   const segment = funnel?.segment === "locacao" ? "locacao" : "venda";
+  const stageById = new Map((stages ?? []).map((s) => [s.id, s]));
+  const currentStage = stageById.get(lead.stage_id);
+  const funnelStages = (stages ?? []).filter((s) => s.funnel_id === lead.funnel_id);
+  const openDeal = deals?.find((d) => d.status === "em_andamento") ?? null;
+  const hasCommission = !!openDeal && (openDeal.commission_pct != null || openDeal.commission_value != null);
+  const askCommission = !!currentStage?.asks_commission && !hasCommission;
+  const interestPrice = interestProperty ? (segment === "locacao" ? interestProperty.rent_price : interestProperty.sale_price) : null;
+
+  // Linha do tempo agrupada pelas etapas por onde o lead passou (mais recente primeiro).
+  const groups: { stageId: string | null; items: Activity[] }[] = [];
+  for (const a of [...(activities ?? [])].reverse()) {
+    const last = groups[groups.length - 1];
+    if (last && last.stageId === a.stage_id && a.type !== "mudanca_etapa") last.items.push(a);
+    else groups.push({ stageId: a.stage_id, items: [a] });
+  }
+  groups.reverse().forEach((g) => g.items.reverse());
+  const visited = new Set((activities ?? []).map((a) => a.stage_id));
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 p-4 lg:grid-cols-[1fr_1fr]">
@@ -156,6 +175,92 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           )}
         </div>
       </div>
+
+      {askCommission && (
+        <section id="comissao" className="space-y-2 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-300 lg:col-span-2">
+          <h2 className="font-semibold">Informe a comissão deste negócio</h2>
+          <p className="text-sm text-slate-600">
+            O lead está em <strong>{currentStage?.name}</strong>. Registre a comissão combinada; ela fica salva no negócio e pode ser editada depois.
+          </p>
+          <CommissionForm
+            leadId={lead.id}
+            kind={segment}
+            value={openDeal?.value ?? interestPrice}
+            pct={openDeal?.commission_pct ?? (segment === "locacao" ? 100 : 6)}
+          />
+        </section>
+      )}
+
+      <section className="space-y-4 rounded-xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-2">
+        <h2 className="font-semibold">Caminho do lead e follow-up</h2>
+        <ol className="flex gap-1 overflow-x-auto pb-1 text-xs">
+          {funnelStages.map((st) => {
+            const current = st.id === lead.stage_id;
+            const done = !current && visited.has(st.id);
+            return (
+              <li
+                key={st.id}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 ring-1 ${
+                  current ? "font-semibold text-white ring-transparent" : done ? "bg-slate-100 text-slate-700 ring-slate-200" : "text-slate-400 ring-slate-200"
+                }`}
+                style={current ? { background: st.color } : undefined}
+              >
+                {!current && <span className="h-2 w-2 rounded-full" style={{ background: done ? st.color : "#cbd5e1" }} />}
+                {st.name}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+          <div className="rounded-lg bg-slate-50 p-3">
+            <h3 className="mb-2 text-sm font-medium">Registrar andamento</h3>
+            <FollowupForm leadId={lead.id} />
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-medium">Linha do tempo</h3>
+            {groups.length === 0 && <p className="text-sm text-slate-500">Nada registrado ainda.</p>}
+            <div className="max-h-[32rem] space-y-4 overflow-y-auto pr-1">
+              {groups.map((g, gi) => {
+                const st = g.stageId ? stageById.get(g.stageId) : null;
+                return (
+                  <div key={gi}>
+                    <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="h-2 w-2 rounded-full" style={{ background: st?.color ?? "#94a3b8" }} />
+                      {st?.name ?? "Etapa anterior"}
+                    </p>
+                    <ul className="space-y-2 border-l-2 pl-3" style={{ borderColor: st?.color ?? "#e2e8f0" }}>
+                      {g.items.map((a) => (
+                        <li key={a.id} className="flex gap-2 text-sm">
+                          {a.type === "tarefa" && (
+                            <form action={toggleActivity}>
+                              <input type="hidden" name="id" value={a.id} />
+                              <input type="hidden" name="lead_id" value={lead.id} />
+                              <input type="hidden" name="done" value={String(!a.done)} />
+                              <button
+                                aria-label={a.done ? "Reabrir tarefa" : "Concluir tarefa"}
+                                className={`mt-0.5 h-4 w-4 rounded border ${a.done ? "border-green-600 bg-green-600" : "border-slate-400"}`}
+                              />
+                            </form>
+                          )}
+                          <div className={a.done && a.type === "tarefa" ? "text-slate-400 line-through" : ""}>
+                            <p className={a.type === "mudanca_etapa" ? "text-slate-500" : ""}>
+                              <span className="font-medium">{ACTIVITY_LABELS[a.type]}:</span> {a.content}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {fmt(a.created_at)}
+                              {a.due_at && ` · para ${fmt(a.due_at)}`}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
 
       <form action={updateLead} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
         <h2 className="font-semibold">Dados do lead</h2>
@@ -417,9 +522,29 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           {deals?.map((d) => (
             <Link key={d.id} href={`/negocios/${d.id}`} className="block rounded-lg bg-slate-50 p-2 text-sm hover:bg-slate-100">
               {d.kind === "locacao" ? "Locação" : "Venda"} · {DEAL_STATUS_LABELS[d.status]}
-              {d.value ? ` · ${brl(d.value)}` : ""} →
+              {d.value ? ` · ${brl(d.value)}` : ""}
+              {d.commission_value != null
+                ? ` · comissão ${brl(d.commission_value)}`
+                : d.commission_pct != null
+                  ? ` · comissão ${d.commission_pct.toLocaleString("pt-BR")}%`
+                  : ""}{" "}
+              →
             </Link>
           ))}
+          {openDeal && hasCommission && (
+            <details className="rounded-lg bg-slate-50 p-2 text-sm">
+              <summary className="cursor-pointer">Editar comissão</summary>
+              <div className="pt-2">
+                <CommissionForm
+                  leadId={lead.id}
+                  kind={openDeal.kind}
+                  value={openDeal.value}
+                  pct={openDeal.commission_pct}
+                  fixed={openDeal.commission_value}
+                />
+              </div>
+            </details>
+          )}
           <form action={createDeal}>
             <input type="hidden" name="lead_id" value={lead.id} />
             <input type="hidden" name="property_id" value={lead.property_id ?? ""} />
@@ -427,56 +552,6 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             <button className="btn-ghost">+ Abrir negócio (documentos, proposta, contrato)</button>
           </form>
         </section>
-
-        <form action={addActivity} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="font-semibold">Registrar atividade</h2>
-          <input type="hidden" name="lead_id" value={lead.id} />
-          <div className="grid grid-cols-2 gap-3">
-            <select className="input" name="type" defaultValue="nota">
-              {(["nota", "ligacao", "whatsapp", "email", "visita", "tarefa"] as const).map((t) => (
-                <option key={t} value={t}>
-                  {ACTIVITY_LABELS[t]}
-                </option>
-              ))}
-            </select>
-            <input className="input" name="due_at" type="datetime-local" aria-label="Data (para tarefas e visitas)" />
-          </div>
-          <textarea className="input" name="content" rows={2} placeholder="O que aconteceu ou o que fazer" required />
-          <button className="btn">Adicionar</button>
-        </form>
-
-        <div className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="mb-3 font-semibold">Histórico</h2>
-          <ul className="space-y-3">
-            {activities?.length === 0 && <li className="text-sm text-slate-500">Nada registrado ainda.</li>}
-            {activities?.map((a) => (
-              <li key={a.id} className="flex gap-3 text-sm">
-                {a.type === "tarefa" ? (
-                  <form action={toggleActivity}>
-                    <input type="hidden" name="id" value={a.id} />
-                    <input type="hidden" name="lead_id" value={lead.id} />
-                    <input type="hidden" name="done" value={String(!a.done)} />
-                    <button
-                      aria-label={a.done ? "Reabrir tarefa" : "Concluir tarefa"}
-                      className={`mt-0.5 h-4 w-4 rounded border ${a.done ? "border-green-600 bg-green-600" : "border-slate-400"}`}
-                    />
-                  </form>
-                ) : (
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-slate-400" />
-                )}
-                <div className={a.done && a.type === "tarefa" ? "text-slate-400 line-through" : ""}>
-                  <p>
-                    <span className="font-medium">{ACTIVITY_LABELS[a.type]}:</span> {a.content}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {fmt(a.created_at)}
-                    {a.due_at && ` · para ${fmt(a.due_at)}`}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
 
         <form action={deleteLead}>
           <input type="hidden" name="id" value={lead.id} />

@@ -33,6 +33,9 @@ export default async function DealsPage({ searchParams }: PageProps<"/negocios">
   const toReceive = (deals ?? [])
     .filter((d) => d.status === "fechado")
     .reduce((s, d) => s + Math.max(0, dealCommission(d) - d.commission_received), 0);
+  // Comissão provisionada: negócios ainda em negociação, com comissão informada
+  const inProgress = (deals ?? []).filter((d) => d.status === "em_andamento");
+  const provisioned = inProgress.reduce((s, d) => s + dealCommission(d), 0);
   const groups: [string, DealRow[]][] = [
     ["Em andamento", (deals ?? []).filter((d) => d.status === "em_andamento")],
     ["Fechados", (deals ?? []).filter((d) => d.status === "fechado")],
@@ -52,7 +55,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/negocios">
         </form>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card p-4">
           <p className="text-sm text-slate-600">Comissão em {month.split("-").reverse().join("/")}</p>
           <p className="text-2xl font-semibold">{brl(commissionMonth)}</p>
@@ -61,6 +64,11 @@ export default async function DealsPage({ searchParams }: PageProps<"/negocios">
         <div className="card p-4">
           <p className="text-sm text-slate-600">Comissão a receber (todos os meses)</p>
           <p className="text-2xl font-semibold">{brl(toReceive)}</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-sm text-slate-600">Comissão provisionada (em negociação)</p>
+          <p className="text-2xl font-semibold">{brl(provisioned)}</p>
+          <p className="text-xs text-slate-500">{inProgress.length} negócio(s) em andamento</p>
         </div>
         <form action={saveGoal} className="card space-y-2 p-4">
           <p className="text-sm font-medium">Meta do mês</p>
