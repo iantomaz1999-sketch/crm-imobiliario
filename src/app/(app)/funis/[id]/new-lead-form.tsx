@@ -1,5 +1,6 @@
 "use client";
 
+import MoneyInput from "@/components/money-input";
 import { useState } from "react";
 import { createLead } from "@/app/actions/leads";
 import { LEAD_SOURCES, type Profile, type Stage } from "@/lib/types";
@@ -55,7 +56,7 @@ export default function NewLeadForm({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Orçamento (R$)</label>
-            <input className="input" name="budget" inputMode="decimal" />
+            <MoneyInput name="budget" />
           </div>
           <div>
             <label className="label">Origem</label>

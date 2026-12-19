@@ -1,3 +1,4 @@
+import MoneyInput from "@/components/money-input";
 import { saveAppraisalData } from "@/app/actions/appraisals";
 import { FIELD_GROUPS, QUESITO_ORIGINS, type Field } from "@/lib/ptam/fields";
 import { APPRAISAL_STATUS_LABELS, DOC_TYPE_LABELS, lifeOf, type Appraisal } from "@/lib/ptam/model";
@@ -72,7 +73,7 @@ export default function DataTab({ appraisal: a }: { appraisal: Appraisal }) {
         </div>
         <div>
           <label className="label">Honorários (R$)</label>
-          <input className="input" name="fee" defaultValue={a.fee ?? ""} />
+          <MoneyInput name="fee" defaultValue={a.fee} />
           <p className="mt-1 text-xs text-slate-500">referência: 0,5% a 1% do valor</p>
         </div>
         <div className="flex items-center gap-2 pt-5 text-sm">

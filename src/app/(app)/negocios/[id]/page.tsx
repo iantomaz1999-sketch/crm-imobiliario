@@ -1,3 +1,4 @@
+import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
@@ -58,7 +59,7 @@ export default async function DealPage({ params, searchParams }: PageProps<"/neg
         </div>
         <div>
           <label className="label">{deal.kind === "locacao" ? "Aluguel mensal (R$)" : "Valor da venda (R$)"}</label>
-          <input className="input" name="value" defaultValue={deal.value ?? ""} />
+          <MoneyInput name="value" defaultValue={deal.value} />
         </div>
         <div>
           <label className="label">Data de fechamento</label>
@@ -71,11 +72,11 @@ export default async function DealPage({ params, searchParams }: PageProps<"/neg
         </div>
         <div>
           <label className="label">ou valor fixo (R$)</label>
-          <input className="input" name="commission_value" defaultValue={deal.commission_value ?? ""} />
+          <MoneyInput name="commission_value" defaultValue={deal.commission_value} />
         </div>
         <div>
           <label className="label">Já recebido (R$)</label>
-          <input className="input" name="commission_received" defaultValue={deal.commission_received || ""} />
+          <MoneyInput name="commission_received" defaultValue={deal.commission_received || null} />
         </div>
         <div>
           <label className="label">Previsão de recebimento</label>

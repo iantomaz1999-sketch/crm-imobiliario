@@ -1,5 +1,6 @@
 "use client";
 
+import MoneyInput from "@/components/money-input";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -33,12 +34,12 @@ export default function AnswerForm({
           {!isRent && (
             <div>
               <label className="label">Novo preço de venda (R$)</label>
-              <input className="input" name="new_sale_price" inputMode="decimal" placeholder="Opcional" />
+              <MoneyInput name="new_sale_price" placeholder="Opcional" />
             </div>
           )}
           <div>
             <label className="label">Novo aluguel (R$)</label>
-            <input className="input" name="new_rent_price" inputMode="decimal" placeholder="Opcional" />
+            <MoneyInput name="new_rent_price" placeholder="Opcional" />
           </div>
         </div>
         <div>

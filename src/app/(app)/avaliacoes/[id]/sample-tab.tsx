@@ -1,3 +1,4 @@
+import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
 import { brl } from "@/lib/format";
@@ -59,7 +60,7 @@ function ComparableForm({ appraisalId, c, landMode }: { appraisalId: string; c?:
       </div>
       <div>
         <label className="label">Preço (R$) *</label>
-        <input className="input" name="price" required defaultValue={c?.price ?? ""} />
+        <MoneyInput name="price" required defaultValue={c?.price} />
       </div>
       <div>
         <label className="label">Natureza</label>

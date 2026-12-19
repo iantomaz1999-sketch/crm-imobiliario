@@ -1,3 +1,5 @@
+import { moneyInputValue } from "@/lib/format";
+import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { applyValueToProperty, issueAppraisal, saveAppraisalParams } from "@/app/actions/appraisals";
 import PtamMemory from "@/components/ptam-memory";
@@ -118,7 +120,7 @@ export default function CalcTab({
         </div>
         <div>
           <label className="label">Valor adotado (R$)</label>
-          <input className="input" name="adopted_value" defaultValue={a.adopted_value ?? ""} placeholder={r.suggested ? String(r.suggested) : ""} />
+          <MoneyInput name="adopted_value" defaultValue={a.adopted_value} placeholder={r.suggested ? moneyInputValue(r.suggested) : "0,00"} />
           <p className="mt-1 text-xs text-slate-500">vazio = arredondamento sugerido (abaixo de 0,5%)</p>
         </div>
         <div className="sm:col-span-3">
