@@ -1,3 +1,4 @@
+import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
 import { brl } from "@/lib/format";
@@ -93,7 +94,7 @@ export default async function MarketPage({ searchParams }: PageProps<"/mercado">
           <input className="input" name="land_area" placeholder="Terreno (m²)" />
           <input className="input" name="bedrooms" placeholder="Quartos" />
           <input className="input" name="parking" placeholder="Vagas" />
-          <input className="input" name="price" placeholder="Preço (R$)" required />
+          <MoneyInput name="price" placeholder="Preço" required />
           <input className="input" name="advertiser" placeholder="Anunciante / imobiliária" />
           <input className="input" name="contact" placeholder="Contato" />
           <input className="input" name="link" placeholder="Link do anúncio" />

@@ -1,3 +1,4 @@
+import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { requireUser } from "@/lib/supabase/server";
 import { createDeal, saveGoal } from "@/app/actions/crm";
@@ -65,7 +66,7 @@ export default async function DealsPage({ searchParams }: PageProps<"/negocios">
           <p className="text-sm font-medium">Meta do mês</p>
           <input type="month" name="month" defaultValue={month} className="input" />
           <div className="grid grid-cols-2 gap-2">
-            <input className="input" name="commission_target" placeholder="Comissão R$" defaultValue={goal?.commission_target ?? ""} />
+            <MoneyInput name="commission_target" placeholder="Comissão" defaultValue={goal?.commission_target} />
             <input className="input" name="deals_target" type="number" min={0} placeholder="Negócios" defaultValue={goal?.deals_target ?? ""} />
           </div>
           <button className="btn-ghost w-full">Salvar meta</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import MoneyInput from "@/components/money-input";
 import { useActionState, useRef, useState } from "react";
 import { saveProperty } from "@/app/actions/properties";
 import { createClient } from "@/lib/supabase/client";
@@ -43,10 +44,6 @@ async function resizeImage(file: File): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Falha ao converter a foto"))), "image/jpeg", 0.85),
   );
-}
-
-function moneyValue(n: number | null | undefined) {
-  return n == null ? "" : n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
 function Field({
@@ -363,19 +360,19 @@ export default function PropertyForm({
         <div className="grid gap-3 sm:grid-cols-4">
           {purpose !== "locacao" && (
             <Field label="Preço de venda (R$)">
-              <input className="input" name="sale_price" inputMode="decimal" defaultValue={moneyValue(p?.sale_price)} />
+              <MoneyInput name="sale_price" defaultValue={p?.sale_price} />
             </Field>
           )}
           {purpose !== "venda" && (
             <Field label="Aluguel mensal (R$)">
-              <input className="input" name="rent_price" inputMode="decimal" defaultValue={moneyValue(p?.rent_price)} />
+              <MoneyInput name="rent_price" defaultValue={p?.rent_price} />
             </Field>
           )}
           <Field label="Condomínio (R$/mês)">
-            <input className="input" name="condo_fee" inputMode="decimal" defaultValue={moneyValue(p?.condo_fee)} />
+            <MoneyInput name="condo_fee" defaultValue={p?.condo_fee} />
           </Field>
           <Field label="IPTU (R$/ano)">
-            <input className="input" name="iptu" inputMode="decimal" defaultValue={moneyValue(p?.iptu)} />
+            <MoneyInput name="iptu" defaultValue={p?.iptu} />
           </Field>
         </div>
         {purpose !== "locacao" && (

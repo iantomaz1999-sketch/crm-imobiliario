@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PropertyCard from "@/components/property-card";
 import { brand } from "@/lib/brand";
+import { brl } from "@/lib/format";
 import { listPublicProperties } from "@/lib/public-properties";
 import { PROPERTY_TYPE_LABELS } from "@/lib/types";
 
@@ -94,7 +95,7 @@ export default async function VitrinePage({ searchParams }: PageProps<"/vitrine"
             <option value="">Preço até</option>
             {steps.map((v) => (
               <option key={v} value={v}>
-                até {v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}
+                até {brl(v)}
               </option>
             ))}
           </select>

@@ -1,3 +1,4 @@
+import MoneyInput from "@/components/money-input";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
@@ -184,7 +185,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Orçamento (R$)</label>
-            <input className="input" name="budget" defaultValue={lead.budget ?? ""} />
+            <MoneyInput name="budget" defaultValue={lead.budget} />
           </div>
           <div>
             <label className="label">Origem</label>
@@ -213,7 +214,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             </div>
             <div>
               <label className="label">Preço mínimo (R$)</label>
-              <input className="input" name="want_min_price" inputMode="decimal" defaultValue={lead.want_min_price ?? ""} />
+              <MoneyInput name="want_min_price" defaultValue={lead.want_min_price} />
             </div>
             <div>
               <label className="label">Quartos (mín.)</label>
