@@ -16,8 +16,8 @@ function thisMonth() {
 
 export default async function DealsPage({ searchParams }: PageProps<"/negocios">) {
   const sp = await searchParams;
-  const month = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : thisMonth();
   const { supabase } = await requireUser();
+  const month = typeof sp.mes === "string" && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : thisMonth();
   const [{ data: deals }, { data: goal }] = await Promise.all([
     supabase
       .from("deals")

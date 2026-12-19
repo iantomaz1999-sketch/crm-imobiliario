@@ -1,9 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 export async function createClient() {
   const cookieStore = await cookies();
+  // O Supabase lê o relógio (Date.now) ao carregar a sessão. Com Cache Components isso não pode
+  // acontecer no pré-carregamento das páginas (prefetch), então espera a requisição de verdade.
+  await connection();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
