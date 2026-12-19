@@ -10,6 +10,7 @@
  * META_VERIFY_TOKEN  texto qualquer, igual ao cadastrado no webhook (idem)
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { withRpcKey } from "@/lib/supabase/public";
 
 const GRAPH = "https://graph.facebook.com/v26.0";
 
@@ -212,7 +213,7 @@ export async function saveMetaLead(
   extra: { formId?: string; formName?: string; pageId?: string } = {},
 ) {
   const p = parseLead(lead);
-  return supabase.rpc("meta_lead_receive", {
+  return supabase.rpc("meta_lead_receive", withRpcKey({
     p_leadgen_id: lead.id,
     p_form_id: lead.form_id ?? extra.formId ?? "",
     p_form_name: extra.formName ?? null,
@@ -226,5 +227,5 @@ export async function saveMetaLead(
     p_campaign: lead.campaign_name ?? null,
     p_ad: lead.ad_name ?? null,
     p_created_at: toIso(lead.created_time),
-  });
+  }));
 }
