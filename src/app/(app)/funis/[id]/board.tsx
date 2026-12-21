@@ -4,6 +4,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { moveLead, type MoveResult } from "@/app/actions/leads";
 import { ACTIVITY_LABELS, type ActivityType, type Funnel, type Lead, type Profile, type Stage } from "@/lib/types";
 import LeadPanel from "./lead-panel";
+import QuickNote from "./quick-note";
 import CommissionForm from "@/components/commission-form";
 import { brl as formatMoney, whatsappLink } from "@/lib/format";
 
@@ -66,6 +67,8 @@ export default function Board({
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
   const openLead = optimisticLeads.find((l) => l.id === openId) ?? null;
   const [commission, setCommission] = useState<{ lead: Lead; stageName: string; info: MoveResult } | null>(null);
   const names = new Map(profiles.map((p) => [p.id, p.full_name]));
@@ -126,10 +129,10 @@ export default function Board({
                   return (
                     <article
                       key={lead.id}
-                      draggable
+                      draggable={editingId !== lead.id}
                       onDragStart={(e) => e.dataTransfer.setData("text/lead-id", lead.id)}
                       onClick={(e) => {
-                        if ((e.target as HTMLElement).closest("a, button, select")) return;
+                        if ((e.target as HTMLElement).closest("a, button, select, form, [data-no-open]")) return;
                         setOpenId(lead.id);
                       }}
                       title="Clique para abrir o atendimento"
@@ -155,10 +158,25 @@ export default function Board({
                         const f = followups[lead.id];
                         if (!f?.last && !f?.next) return null;
                         const late = f.next && new Date(f.next).getTime() < Date.now();
+                        const full = expandedNotes.has(lead.id);
                         return (
-                          <div className="mt-2 space-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600">
+                          <div
+                            data-no-open
+                            role="button"
+                            tabIndex={0}
+                            title={full ? "Clique para recolher" : "Clique para ver a anotação inteira"}
+                            onClick={() =>
+                              setExpandedNotes((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(lead.id)) next.delete(lead.id);
+                                else next.add(lead.id);
+                                return next;
+                              })
+                            }
+                            className="mt-2 cursor-pointer space-y-0.5 rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                          >
                             {f.last && (
-                              <p className="line-clamp-2">
+                              <p className={full ? "whitespace-pre-wrap" : "line-clamp-2"}>
                                 <span className="font-medium">{ACTIVITY_LABELS[f.last.type]} {shortDate(f.last.created_at)}:</span> {f.last.content}
                               </p>
                             )}
@@ -170,13 +188,14 @@ export default function Board({
                           </div>
                         );
                       })()}
+                      <QuickNote leadId={lead.id} onEditingChange={(v) => setEditingId(v ? lead.id : null)} />
                       <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setOpenId(lead.id)}
                           className="rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-700"
                         >
-                          + Follow-up
+                          Histórico
                         </button>
                         {lead.phone && (
                           <a
