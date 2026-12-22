@@ -4,10 +4,13 @@ import { requireUser } from "@/lib/supabase/server";
 import type { ActivityType, Funnel, Lead, Profile, Stage } from "@/lib/types";
 import Board, { type CardFollowup } from "./board";
 import NewLeadForm from "./new-lead-form";
+import FunnelSettings from "./funnel-settings";
+import FunnelListSettings from "./funnel-list-settings";
+import SettingsShell from "./settings-shell";
 
 export default async function FunnelPage({ params, searchParams }: PageProps<"/funis/[id]">) {
   const { id } = await params;
-  const { q } = await searchParams;
+  const { q, config } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";
   const { supabase } = await requireUser();
 
@@ -65,6 +68,16 @@ export default async function FunnelPage({ params, searchParams }: PageProps<"/f
     }
   }
 
+  // Ajustes abertos pelo endereço (?config=), mantendo a busca que estiver na tela
+  const settings = config === "funil" || config === "funis" ? config : null;
+  const hrefWith = (value: string | null) => {
+    const params = new URLSearchParams();
+    if (search) params.set("q", search);
+    if (value) params.set("config", value);
+    const qs = params.toString();
+    return `/funis/${funnel.id}${qs ? `?${qs}` : ""}`;
+  };
+
   const openStages = (stages ?? []).filter((s) => s.kind === "open");
 
   return (
@@ -85,15 +98,18 @@ export default async function FunnelPage({ params, searchParams }: PageProps<"/f
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="font-display text-xl font-semibold text-brand-900">{funnel.name}</h1>
         <span className="text-sm text-slate-500">{leads?.length ?? 0} leads</span>
-        <form className="ml-auto flex gap-2">
+        <form className="flex w-full gap-2 sm:ml-auto sm:w-auto">
           <input
             name="q"
             defaultValue={search}
             placeholder="Buscar nome, telefone, e-mail"
-            className="input w-56"
+            className="input sm:w-56!"
           />
         </form>
         <NewLeadForm funnelId={funnel.id} stages={openStages} profiles={profiles ?? []} />
+        <Link href={hrefWith("funil")} scroll={false} className="btn-ghost">
+          <span aria-hidden>⚙</span> Configurar funil
+        </Link>
       </div>
       <Board
         stages={stages ?? []}
@@ -104,6 +120,22 @@ export default async function FunnelPage({ params, searchParams }: PageProps<"/f
         followups={followups}
         kind={funnel.segment === "locacao" ? "locacao" : "venda"}
       />
+      {settings && (
+        <SettingsShell
+          title={settings === "funil" ? `Configurar: ${funnel.name}` : "Todos os funis"}
+          closeHref={hrefWith(null)}
+          tabs={[
+            { href: hrefWith("funil"), label: "Este funil", active: settings === "funil" },
+            { href: hrefWith("funis"), label: "Todos os funis", active: settings === "funis" },
+          ]}
+        >
+          {settings === "funil" ? (
+            <FunnelSettings supabase={supabase} funnel={funnel} stages={stages ?? []} allStages={allStages ?? []} />
+          ) : (
+            <FunnelListSettings supabase={supabase} currentId={funnel.id} />
+          )}
+        </SettingsShell>
+      )}
     </div>
   );
 }

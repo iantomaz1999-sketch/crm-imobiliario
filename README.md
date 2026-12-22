@@ -40,7 +40,7 @@ Próxima etapa do plano: integração com a Loft CRM.
 
 ## O que já funciona
 
-- **Funis por segmento:** crie, renomeie e arquive funis em *Configurar funis*.
+- **Funis por segmento:** crie, renomeie e arquive funis no botão *Configurar funil*, dentro da tela do funil.
 - **Etapas editáveis:** nome, cor, ordem e tipo (em andamento, ganho, perdido).
 - **Quadro Kanban:** arraste os leads entre etapas no computador ou use o seletor no celular.
 - **Ficha do lead:** contato, origem, orçamento, responsável e observações. Dá para trocar o lead de funil.

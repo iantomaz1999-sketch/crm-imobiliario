@@ -93,7 +93,7 @@ export default async function CaptacaoPage({ searchParams }: PageProps<"/captaca
           })
         ) : (
           <p className="card p-4 text-sm text-slate-600">
-            Crie um funil com &quot;Captação&quot; no nome em <Link href="/configuracoes/funis" className="underline">Configurar funis</Link>.
+            Crie um funil com &quot;Captação&quot; no nome em <Link href="/configuracoes/funis" className="underline">Configurar funil</Link>.
           </p>
         )}
         <div className="card grid grid-cols-2 gap-2 p-4 text-sm">

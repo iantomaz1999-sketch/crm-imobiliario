@@ -13,7 +13,6 @@ const LINKS = [
   { href: "/calculadora", label: "Calculadora de financiamento" },
   { href: "/imoveis/ficha-em-branco", label: "Ficha de imóvel em branco" },
   { href: "/configuracoes/mensagens", label: "Mensagens prontas de WhatsApp" },
-  { href: "/configuracoes/funis", label: "Configurar funis e follow-up" },
   { href: "/configuracoes/avaliador", label: "Dados do avaliador (PTAM)" },
   { href: "/configuracoes/integracoes", label: "Integrações (Meta, portais, captação de leads)" },
   { href: "/vitrine", label: "Ver meu portal ↗" },

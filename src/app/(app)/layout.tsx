@@ -19,7 +19,6 @@ const ITEMS = [
   { href: "/captacao", label: "Captação e exclusividade", icon: "⚑" },
   { href: "/relatorios", label: "Origem dos leads", icon: "▤" },
   { href: "/calculadora", label: "Calculadora de financiamento", icon: "%" },
-  { href: "/configuracoes/funis", label: "Configurar funis", icon: "⚙" },
   { href: "/configuracoes/mensagens", label: "Mensagens prontas", icon: "✉" },
   { href: "/configuracoes/integracoes", label: "Integrações", icon: "⇄" },
 ];

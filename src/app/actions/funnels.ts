@@ -33,7 +33,7 @@ export async function createFunnel(formData: FormData) {
     { funnel_id: funnel.id, name: "Perdido", color: "#64748b", position: 4, kind: "lost" },
   ]);
   refresh();
-  redirect(`/configuracoes/funis/${funnel.id}`);
+  redirect(`/funis/${funnel.id}?config=funil`);
 }
 
 export async function updateFunnel(formData: FormData) {
