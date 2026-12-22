@@ -211,7 +211,7 @@ export default function Board({
                           aria-label="Mover para etapa"
                           value={lead.stage_id}
                           onChange={(e) => move(lead.id, e.target.value)}
-                          className="ml-auto max-w-36 rounded-md border border-slate-200 bg-white px-1 py-1 text-xs"
+                          className="ml-auto min-w-0 max-w-36 flex-1 text-ellipsis rounded-md border border-slate-200 bg-white px-1 py-1 text-xs"
                         >
                           {funnels.map((f) => (
                             <optgroup key={f.id} label={f.name}>
