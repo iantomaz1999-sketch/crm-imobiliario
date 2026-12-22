@@ -1,55 +1,27 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
-import { createFunnel, setFunnelArchived } from "@/app/actions/funnels";
+import NewFunnelForm from "@/components/new-funnel-form";
 import type { Funnel } from "@/lib/types";
 
+/**
+ * A configuração dos funis fica dentro da tela do funil (botão "Configurar funil").
+ * Este endereço leva para lá; só mostra algo quando ainda não existe nenhum funil.
+ */
 export default async function FunnelsSettingsPage() {
   const { supabase } = await requireUser();
-  const { data: funnels } = await supabase
+  const { data: funnels, error } = await supabase
     .from("funnels")
-    .select("*")
+    .select("id, archived")
     .order("position")
-    .returns<Funnel[]>();
+    .returns<Pick<Funnel, "id" | "archived">[]>();
+  if (error) throw new Error(error.message);
+  const target = funnels?.find((f) => !f.archived) ?? funnels?.[0];
+  if (target) redirect(`/funis/${target.id}?config=funis`);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 p-4">
-      <h1 className="text-lg font-semibold">Funis de atendimento</h1>
-
-      <ul className="divide-y divide-slate-200 rounded-xl bg-white ring-1 ring-slate-200">
-        {funnels?.map((f) => (
-          <li key={f.id} className="flex items-center gap-3 p-3 text-sm">
-            <div className="flex-1">
-              <p className={`font-medium ${f.archived ? "text-slate-400" : ""}`}>{f.name}</p>
-              {f.segment && <p className="text-xs text-slate-500">Segmento: {f.segment}</p>}
-            </div>
-            <Link href={`/configuracoes/funis/${f.id}`} className="btn-ghost">
-              Editar etapas
-            </Link>
-            <form action={setFunnelArchived}>
-              <input type="hidden" name="id" value={f.id} />
-              <input type="hidden" name="archived" value={String(!f.archived)} />
-              <button className="text-xs text-slate-500 hover:underline">
-                {f.archived ? "Reativar" : "Arquivar"}
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
-
-      <form action={createFunnel} className="space-y-3 rounded-xl bg-white p-4 ring-1 ring-slate-200">
-        <h2 className="font-semibold">Novo funil</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label">Nome *</label>
-            <input className="input" name="name" placeholder="Ex.: Lançamentos" required />
-          </div>
-          <div>
-            <label className="label">Segmento</label>
-            <input className="input" name="segment" placeholder="Ex.: alto padrão, rural, comercial" />
-          </div>
-        </div>
-        <button className="btn">Criar funil</button>
-      </form>
+    <div className="mx-auto w-full max-w-xl space-y-4 p-4">
+      <h1 className="text-lg font-semibold">Crie o primeiro funil</h1>
+      <NewFunnelForm />
     </div>
   );
 }

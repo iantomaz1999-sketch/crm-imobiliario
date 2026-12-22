@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { createPublicClient } from "@/lib/supabase/public";
+import { createPublicClient, withRpcKey } from "@/lib/supabase/public";
 
 /**
  * Recebe os leads do Grupo OLX (ZAP Imóveis, Viva Real e OLX) e coloca no funil.
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n");
 
-  const { data, error } = await createPublicClient().rpc("capture_lead", {
+  const { data, error } = await createPublicClient().rpc("capture_lead", withRpcKey({
     p_name: name.slice(0, 120),
     p_phone: phone.slice(0, 30) || null,
     p_email: email.slice(0, 200) || null,
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     p_property_code: str(body.clientListingId) || null,
     p_transaction: transaction === "RENT" ? "locacao" : transaction === "SELL" ? "venda" : null,
     p_external_id: str(body.originLeadId) ? `grupo-olx:${str(body.originLeadId)}` : null,
-  });
+  }));
   if (error) {
     console.error("capture_lead", error.message);
     return Response.json({ error: "falha ao salvar" }, { status: 500 });

@@ -1,6 +1,6 @@
 "use server";
 
-import { createPublicClient } from "@/lib/supabase/public";
+import { createPublicClient, withRpcKey } from "@/lib/supabase/public";
 
 export type PublicLeadState = { ok?: boolean; error?: string } | undefined;
 
@@ -13,7 +13,7 @@ export async function submitPublicLead(_prev: PublicLeadState, formData: FormDat
   if (!name || phone.replace(/\D/g, "").length < 10) {
     return { error: "Informe seu nome e um WhatsApp com DDD." };
   }
-  const { error } = await createPublicClient().rpc("capture_lead", {
+  const { error } = await createPublicClient().rpc("capture_lead", withRpcKey({
     p_name: name,
     p_phone: phone,
     p_email: get("email").slice(0, 200) || null,
@@ -22,7 +22,7 @@ export async function submitPublicLead(_prev: PublicLeadState, formData: FormDat
     p_property_code: get("code") || null,
     p_transaction: null,
     p_external_id: null,
-  });
+  }));
   if (error) return { error: "Não foi possível enviar agora. Tente pelo WhatsApp." };
   return { ok: true };
 }

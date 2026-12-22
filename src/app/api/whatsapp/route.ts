@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { createPublicClient } from "@/lib/supabase/public";
+import { createPublicClient, withRpcKey } from "@/lib/supabase/public";
 
 /**
  * Webhook do WhatsApp Cloud API.
@@ -82,18 +82,18 @@ export async function POST(request: Request) {
       const contacts = (value.contacts ?? []) as { wa_id?: string; profile?: { name?: string } }[];
       for (const m of (value.messages ?? []) as WaMessage[]) {
         const name = contacts.find((c) => c.wa_id === m.from)?.profile?.name ?? contacts[0]?.profile?.name ?? null;
-        const { error } = await supabase.rpc("whatsapp_receive", {
+        const { error } = await supabase.rpc("whatsapp_receive", withRpcKey({
           p_wa_id: m.from,
           p_name: name,
           p_wa_message_id: m.id,
           p_body: describe(m),
           p_type: m.type,
           p_sent_at: m.timestamp ? new Date(Number(m.timestamp) * 1000).toISOString() : null,
-        });
+        }));
         if (error) console.error("whatsapp_receive", error.message);
       }
       for (const s of (value.statuses ?? []) as { id: string; status: string }[]) {
-        await supabase.rpc("whatsapp_status", { p_wa_message_id: s.id, p_status: s.status });
+        await supabase.rpc("whatsapp_status", withRpcKey({ p_wa_message_id: s.id, p_status: s.status }));
       }
     }
   }

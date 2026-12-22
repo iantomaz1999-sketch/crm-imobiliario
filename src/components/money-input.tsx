@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { moneyInputValue } from "@/lib/format";
+import { moneyInputValue, parseMoney } from "@/lib/format";
 
 /** Formata enquanto digita: milhar com ponto, centavos depois da vírgula (até 2 casas). */
 function mask(raw: string) {
@@ -17,10 +17,23 @@ function mask(raw: string) {
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "defaultValue" | "value" | "onChange" | "type"> & {
   name: string;
   defaultValue?: number | string | null;
+  /** Avisado a cada tecla com o texto já formatado (ex.: "200.000,00"). */
+  onValueChange?: (value: string) => void;
 };
 
+/**
+ * Teclados com ponto decimal (celular em inglês, teclado numérico do computador):
+ * o ponto que a pessoa acabou de digitar vira vírgula, já que o ponto de milhar
+ * é colocado sozinho pela máscara.
+ */
+function typedDotAsComma(next: string, prev: string) {
+  if (next.length !== prev.length + 1 || next.includes(",")) return next;
+  const i = [...next].findIndex((ch, k) => ch !== prev[k]);
+  return i >= 0 && next[i] === "." ? `${next.slice(0, i)},${next.slice(i + 1)}` : next;
+}
+
 /** Campo de valor em reais no formato brasileiro (ex.: 200.000,00). */
-export default function MoneyInput({ defaultValue, className = "input", placeholder = "0,00", ...rest }: Props) {
+export default function MoneyInput({ defaultValue, className = "input", placeholder = "0,00", onValueChange, ...rest }: Props) {
   const initial =
     defaultValue == null || defaultValue === ""
       ? ""
@@ -42,7 +55,14 @@ export default function MoneyInput({ defaultValue, className = "input", placehol
         style={{ paddingLeft: "2.5rem", ...rest.style }}
         placeholder={placeholder}
         value={value}
-        onChange={(e) => setValue(mask(e.target.value))}
+        onChange={(e) => {
+          const raw = e.target.value;
+          // Colou um valor inteiro (ex.: "450000.50" ou "R$ 200.000,00"): interpreta e formata.
+          const pasted = raw.length - value.length > 1 ? parseMoney(raw) : null;
+          const next = pasted != null ? moneyInputValue(pasted) : mask(typedDotAsComma(raw, value));
+          setValue(next);
+          onValueChange?.(next);
+        }}
       />
     </div>
   );
